@@ -107,7 +107,9 @@ std::vector<std::vector<PropDef>> MakeDefs()
                                          });
     defs[(int)ControlType::Led] = Join({ Layout(), Appearance("", ""), Signal("0"),
     {
-        { "Threshold", "Behavior", PropKind::Number, "0.5", "The LED is on when the value is at least this", {} },
+        { "Condition", "Behavior", PropKind::Choice, "At least", "When the LED is on: value at least Threshold, at most Threshold, equal to Threshold, not equal to Threshold, or between Threshold and Threshold2 (both included)", { "At least", "At most", "Equal", "Not equal", "Between" } },
+        { "Threshold", "Behavior", PropKind::Number, "0.5", "Value compared with the value of the signal (decimal or hexadecimal, 0x...)", {} },
+        { "Threshold2", "Behavior", PropKind::Number, "1", "Upper limit of the condition Between", {} },
         { "OnColor", "Appearance", PropKind::Color, "#00D000", "Color of the LED when on", {} },
         { "OffColor", "Appearance", PropKind::Color, "#405040", "Color of the LED when off", {} },
         { "Shape", "Appearance", PropKind::Choice, "Round", "Shape of the LED", { "Round", "Square" } },
@@ -446,6 +448,19 @@ bool ParseNumber(const std::string& text, double& value)
     t.erase(t.find_last_not_of(blanks) + 1);
     std::replace(t.begin(), t.end(), ',', '.');
     char* end = nullptr;
+    // hexadecimal (0x196, -0x10): an integer
+    size_t sign = (!t.empty() && (t[0] == '-' || t[0] == '+')) ? 1 : 0;
+    if (t.size() > sign + 2 && t[sign] == '0' && (t[sign + 1] == 'x' || t[sign + 1] == 'X'))
+    {
+        const char* digits = t.c_str() + sign + 2;
+        if (!isxdigit((unsigned char)digits[0]))
+        {
+            return false;
+        }
+        unsigned long long magnitude = _strtoui64(digits, &end, 16);
+        value = t[0] == '-' ? -(double)magnitude : (double)magnitude;
+        return *end == '\0';
+    }
     value = _strtod_l(t.c_str(), &end, NumberLocale());
     return !t.empty() && end != nullptr && *end == '\0';
 }

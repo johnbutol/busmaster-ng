@@ -14,7 +14,8 @@ The history of the original BUSMASTER up to v3.2.x is in [docs/history](docs/his
 - Controls: analog gauge, LED, label, text box, button (momentary, toggle, send), check box, numeric up down, track
   bar, group box and picture. Each one is associated with a CAN or LIN signal of the databases associated in
   BUSMASTER; gauges, LEDs and labels show its value as frames are received, the others also send a frame with the
-  new value when they are used.
+  new value when they are used. A LED is on when the value is at least, at most, equal to or not equal to its
+  threshold, or between two thresholds; numbers can be written in hexadecimal (`0x196`).
 - The Instrument Editor: toolbox (drag and drop), several instruments in tabs, property window, signal choice with
   search, undo / redo, clipboard, alignment, same size, spacing, centering and order of the controls.
 - An example for the Simulation driver in `Examples\Instruments`.

@@ -60,7 +60,7 @@ that is shown, the instrument is loaded again.
 | Control | Shows the signal | Sends the signal |
 |---|---|---|
 | Analog gauge | needle, digits, green / yellow / red ranges | |
-| LED | on when the value is at least *Threshold* | |
+| LED | on when the value is at least *Threshold* (*Condition*: at least, at most, equal, not equal, between *Threshold* and *Threshold2*) | |
 | Label | its text followed by the value and the unit | |
 | Text box | the value | the value typed, on Enter (unless *ReadOnly*) |
 | Button | (toggle: pressed while the value is the pressed value) | *Momentary*: pressed value while held down, released value when let go; *Toggle*: one or the other at each click; *Send*: the pressed value at each click |

@@ -424,6 +424,38 @@ void DrawLabel(Graphics& g, const Control& c, const ControlState& s)
     DrawText(g, text, *font, r, PropColorOr(c, "ForeColor", RGB(0, 0, 0)), horizontal, StringAlignmentCenter, true);
 }
 
+// equality with a margin: a physical value is the raw value times a factor, not always exact
+bool SameValue(double a, double b)
+{
+    return std::fabs(a - b) <= 1e-9 + 1e-6 * std::max(std::fabs(a), std::fabs(b));
+}
+
+bool LedIsOn(const Control& c, double value)
+{
+    std::string condition = c.Get("Condition");
+    double threshold = c.GetNumber("Threshold");
+    bool atLeast = value >= threshold || SameValue(value, threshold);
+    bool atMost = value <= threshold || SameValue(value, threshold);
+    if (condition == "At most")
+    {
+        return atMost;
+    }
+    if (condition == "Equal")
+    {
+        return SameValue(value, threshold);
+    }
+    if (condition == "Not equal")
+    {
+        return !SameValue(value, threshold);
+    }
+    if (condition == "Between")
+    {
+        double high = c.GetNumber("Threshold2");
+        return atLeast && (value <= high || SameValue(value, high));
+    }
+    return atLeast;
+}
+
 void DrawLed(Graphics& g, const Control& c, const ControlState& s)
 {
     RectF r = Bounds(c);
@@ -432,7 +464,7 @@ void DrawLed(Graphics& g, const Control& c, const ControlState& s)
     float d = text.empty() ? std::min(r.Width, r.Height) - 2 : r.Height - 2;
     d = std::max(4.0f, d);
     RectF led(text.empty() ? r.X + (r.Width - d) / 2 : r.X + 1, r.Y + (r.Height - d) / 2, d, d);
-    bool on = s.mHasValue && s.mValue >= c.GetNumber("Threshold");
+    bool on = s.mHasValue && LedIsOn(c, s.mValue);
     Color color = on ? PropColorOr(c, "OnColor", RGB(0, 208, 0)) : PropColorOr(c, "OffColor", RGB(64, 80, 64));
     GraphicsPath path;
     if (c.Get("Shape") == "Square")
