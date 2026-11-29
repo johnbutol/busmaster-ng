@@ -87,8 +87,13 @@ CPoint Canvas::ToPanel(CPoint client) const
 void Canvas::UpdateScrollBars()
 {
     Document* doc = mFrame->Doc();
-    if (doc == nullptr || GetSafeHwnd() == nullptr)
+    if (GetSafeHwnd() == nullptr)
     {
+        return;
+    }
+    if (doc == nullptr)
+    {
+        ShowScrollBar(SB_BOTH, FALSE);
         return;
     }
     CRect client;
@@ -217,6 +222,10 @@ CRect Canvas::HandleRect(const CRect& r, int handle) const
 int Canvas::HitControl(CPoint p) const
 {
     Document* doc = mFrame->Doc();
+    if (doc == nullptr)
+    {
+        return -1;
+    }
     for (int i = (int)doc->mInstrument.mControls.size() - 1; i >= 0; i--)
     {
         if (RectOf(doc->mInstrument.mControls[i]).PtInRect(p))
@@ -230,7 +239,7 @@ int Canvas::HitControl(CPoint p) const
 int Canvas::HitHandle(CPoint p) const
 {
     Document* doc = mFrame->Doc();
-    if (doc->mSelection.size() != 1)
+    if (doc == nullptr || doc->mSelection.size() != 1)
     {
         return -1;
     }
@@ -250,6 +259,10 @@ int Canvas::HitHandle(CPoint p) const
 bool Canvas::HitPanelHandle(CPoint p) const
 {
     Document* doc = mFrame->Doc();
+    if (doc == nullptr)
+    {
+        return false;
+    }
     CRect panel(0, 0, doc->mInstrument.PanelWidth(), doc->mInstrument.PanelHeight());
     CRect handle = HandleRect(panel, 4);
     handle.InflateRect(2, 2);
@@ -355,6 +368,14 @@ void Canvas::OnPaint()
             band.OffsetRect(origin);
             memory.DrawFocusRect(band);
         }
+    }
+    else
+    {
+        CFont* oldFont = memory.SelectObject(CFont::FromHandle((HFONT)GetStockObject(DEFAULT_GUI_FONT)));
+        memory.SetBkMode(TRANSPARENT);
+        memory.SetTextColor(RGB(90, 100, 120));
+        memory.DrawText("No instrument open: File > New or File > Open", client, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        memory.SelectObject(oldFont);
     }
     dc.BitBlt(0, 0, client.Width(), client.Height(), &memory, 0, 0, SRCCOPY);
     memory.SelectObject(old);

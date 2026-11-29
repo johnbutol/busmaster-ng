@@ -573,8 +573,13 @@ void EditorFrame::SelectionChanged()
 void EditorFrame::ShowStatus()
 {
     Document* doc = Doc();
-    if (doc == nullptr || mStatus.GetSafeHwnd() == nullptr)
+    if (mStatus.GetSafeHwnd() == nullptr)
     {
+        return;
+    }
+    if (doc == nullptr)
+    {
+        mStatus.SetWindowText("No instrument: File > New or Open");
         return;
     }
     std::string text;
@@ -1151,8 +1156,14 @@ bool EditorFrame::CloseDocument(int index)
     mDocs.erase(mDocs.begin() + index);
     if (mDocs.empty())
     {
+        // no instrument left: the editor stays empty until one is created or opened (a new one here would be
+        // closed again by Close All, without end)
         mActive = -1;
-        NewDocument();
+        UpdateTabs();
+        mCanvas.UpdateScrollBars();
+        mCanvas.Invalidate();
+        SelectionChanged();
+        SetWindowText("BUSMASTER Instrument Editor");
         return true;
     }
     if (mActive >= (int)mDocs.size())
