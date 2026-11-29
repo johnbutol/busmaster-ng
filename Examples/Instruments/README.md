@@ -2,7 +2,8 @@
 
 - `InstrumentsDemo.dbc`: three messages, `EngineData` (0x100), `Lights` (0x200) and `Control` (0x300).
 - `InstrumentsDemo.bminst`: an instrument for it, two gauges, LEDs and labels that show the signals, and a button,
-  a track bar, a text box, a numeric up down and check boxes that send them.
+  a track bar, a text box, a numeric up down and check boxes that send them, and two pictures chosen by signals:
+  a warning triangle, grey or orange with *Hazard*, and the symbol of the head lights, shown only while they are on.
 - `make_demo.py`: writes `InstrumentsDemo.bminst` again (`python make_demo.py`).
 
 To try it:

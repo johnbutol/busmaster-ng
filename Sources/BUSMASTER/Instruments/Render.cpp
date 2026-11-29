@@ -430,7 +430,8 @@ bool SameValue(double a, double b)
     return std::fabs(a - b) <= 1e-9 + 1e-6 * std::max(std::fabs(a), std::fabs(b));
 }
 
-bool LedIsOn(const Control& c, double value)
+// the condition of a LED or of a picture
+bool ConditionHolds(const Control& c, double value)
 {
     std::string condition = c.Get("Condition");
     double threshold = c.GetNumber("Threshold");
@@ -464,7 +465,7 @@ void DrawLed(Graphics& g, const Control& c, const ControlState& s)
     float d = text.empty() ? std::min(r.Width, r.Height) - 2 : r.Height - 2;
     d = std::max(4.0f, d);
     RectF led(text.empty() ? r.X + (r.Width - d) / 2 : r.X + 1, r.Y + (r.Height - d) / 2, d, d);
-    bool on = s.mHasValue && LedIsOn(c, s.mValue);
+    bool on = s.mHasValue && ConditionHolds(c, s.mValue);
     Color color = on ? PropColorOr(c, "OnColor", RGB(0, 208, 0)) : PropColorOr(c, "OffColor", RGB(64, 80, 64));
     GraphicsPath path;
     if (c.Get("Shape") == "Square")
@@ -534,11 +535,21 @@ void DrawUpDown(Graphics& g, const Control& c, const ControlState& s)
              PropColorOr(c, "ForeColor", RGB(0, 0, 0)));
 }
 
-void DrawPicture(Graphics& g, const Control& c, bool design)
+// with a signal, Image while the condition holds, else OffImage (nothing without it); the editor shows Image
+void DrawPicture(Graphics& g, const Control& c, const ControlState& s, bool design)
 {
+    std::string image = c.Get("Image");
+    if (!design && !c.Get("Variable").empty() && !(s.mHasValue && ConditionHolds(c, s.mValue)))
+    {
+        image = c.Get("OffImage");
+        if (image.empty())
+        {
+            return;     // hidden, its background too
+        }
+    }
     RectF r = Bounds(c);
     FillBackground(g, c, r);
-    auto bitmap = PictureOf(c.Get("Image"));
+    auto bitmap = PictureOf(image);
     if (!bitmap)
     {
         if (design)
@@ -789,7 +800,7 @@ void DrawControl(Graphics& graphics, const Control& control, const ControlState&
             DrawUpDown(graphics, control, state);
             break;
         case ControlType::Picture:
-            DrawPicture(graphics, control, design);
+            DrawPicture(graphics, control, state, design);
             break;
         case ControlType::TrackBar:
             DrawTrackBar(graphics, control, state);

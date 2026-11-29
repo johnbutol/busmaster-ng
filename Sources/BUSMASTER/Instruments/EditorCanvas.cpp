@@ -591,13 +591,13 @@ void Canvas::OnLButtonDblClk(UINT, CPoint point)
         return;
     }
     ControlType type = doc->mInstrument.mControls[index].mType;
-    if (TypeHasVariable(type))
+    if (type == ControlType::Picture)
+    {
+        mFrame->ChooseImage(index);     // its signal through the menu or the properties
+    }
+    else if (TypeHasVariable(type))
     {
         mFrame->ChooseVariable(index);
-    }
-    else if (type == ControlType::Picture)
-    {
-        mFrame->ChooseImage(index);
     }
 }
 

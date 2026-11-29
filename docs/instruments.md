@@ -67,7 +67,8 @@ that is shown, the instrument is loaded again.
 | Check box | checked when the value is the checked value | checked or unchecked value |
 | Numeric up down | the value | the value changed by the arrows, the mouse wheel or typed |
 | Track bar | the value | the value where it is dragged (rounded to *Step*) |
-| Group box, Picture | | |
+| Picture | with a signal: *Image* while the value meets the *Condition* (as for the LED), else *OffImage*, or nothing when it has none; without a signal, *Image* always | |
+| Group box | | |
 
 Each control with a signal can show the *Physical* value (scaled, with the unit of the database) or the *Raw*
 value. The values arrive through the variable layer of BUSMASTER and are shown 20 times a second.

@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <BusmasterInstrument version="1">
-  <Panel Title="Instruments demo" Width="680" Height="334" BackColor="#F0F0F0"/>
+  <Panel Title="Instruments demo" Width="680" Height="380" BackColor="#F0F0F0"/>
   <Control Type="GroupBox">
     <Property Name="Name" Value="Dashboard"/>
     <Property Name="Left" Value="8"/>
     <Property Name="Top" Value="8"/>
     <Property Name="Width" Value="424"/>
-    <Property Name="Height" Value="318"/>
+    <Property Name="Height" Value="364"/>
     <Property Name="Text" Value="Dashboard (received)"/>
   </Control>
   <Control Type="GroupBox">
@@ -14,7 +14,7 @@
     <Property Name="Left" Value="440"/>
     <Property Name="Top" Value="8"/>
     <Property Name="Width" Value="232"/>
-    <Property Name="Height" Value="318"/>
+    <Property Name="Height" Value="364"/>
     <Property Name="Text" Value="Commands (sent)"/>
   </Control>
   <Control Type="AnalogGauge">
@@ -195,5 +195,32 @@
     <Property Name="Mode" Value="Momentary"/>
     <Property Name="PressedValue" Value="1"/>
     <Property Name="ReleasedValue" Value="0"/>
+  </Control>
+  <Control Type="Picture">
+    <Property Name="Name" Value="HazardPicture"/>
+    <Property Name="Left" Value="24"/>
+    <Property Name="Top" Value="316"/>
+    <Property Name="Width" Value="44"/>
+    <Property Name="Height" Value="44"/>
+    <Property Name="Image" Value="iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAABh0lEQVR42u2YPQ6CQBCFiZWlhYWx2iNQ2NlQGitKS4+AiQewsTPxCB6BI1BaegSOQDwBMgaMP8jOws7ubLKTvIRs4/tEePMMAj9++E55CiKQywA3kKvmt5XKWlvXzE8q5W8AcD1xCeDwZr7RwaVvv2gBKJy4C5XJc4v5Rmfu5kWH+UaCM0CKAEg5h1aJVMQRIFMAyLiZjxXMN4o5AeQ9AHIu5pM2g0KID/2BSLiGFhbAbrj9WRlUAOytGHVoFRoACivhVn3opeshVQAAXUybD2VvGUUAUMgqtHoAZKxWhh4AZlaMuudSAdxM9lwKALr+3NJzqQBo+nNXaGkG0B9uXSsDEYDeFUPScykA9PVnZM+lANDTn5E9lwogNdlzqRSZ6rlUykz23A9dd+OnNEDEpnruU/fjqFwv5q/fP1zD2QCAXEvPxWq/mv48xHA28C4kZKH1rc1y9gMAZwMBcOGmujIYvAPyFUPWcy0+A7j+LOu5Ft9C8v6M6bmMFHINLTf/HPbjx0//eQAD7J2NTT9/5gAAAABJRU5ErkJggg=="/>
+    <Property Name="OffImage" Value="iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAABfElEQVR42u2YvQ2DMBCFM0JG8AhUlIgBKBghI1BSsoE72ozACIyQERiBEQiHIMqPg8/gs8+ST3oScpP3hcC7l8slThy+07ZtDgoZ4AEK1fxt1rTqFpr566zhDQCuryEBNG/mNzUhffujAmAM4i7MJqXC/CbJ3bzYMb9JcAboEAAd59CakMo5AvQGAD0386WB+U0lJ4DhAMDAxXylMiiE+NAfiIpraGEB/Ibbn5XBBMDfirGG1mgBYPQSbvOH3vceUgMA0N21+UT3ljEEACWsQusAQM9qZTgA4GbFWHsuFcDDZc+lAKDrz4qeSwVA05/3QssygP1w21sZiADsrhianksBYK8/I3suBYCd/ozsuVQAncueS6XcVc+lUu+y536orutFFiBKVz13kZRyStP09fuHazg7ATBY6blYFUXx8xDD2cm7UJGF1reyLPsBgLOTALhwM10ZHN4B/Yqh67kenwFcf9b1XI9vIX1/xvRcRkq4hlaYfw7HiRPn+DwBGK1R+KTekwQAAAAASUVORK5CYII="/>
+    <Property Name="Variable" Value="SIGNAL:CAN:CHANNEL0:InstrumentsDemodbf:Lights:Hazard"/>
+  </Control>
+  <Control Type="Picture">
+    <Property Name="Name" Value="HeadLightPicture"/>
+    <Property Name="Left" Value="80"/>
+    <Property Name="Top" Value="316"/>
+    <Property Name="Width" Value="44"/>
+    <Property Name="Height" Value="44"/>
+    <Property Name="Image" Value="iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAA+ElEQVR42u2Yyw2DMBBEKSEFcaAEl5QOXAJ3mkhJLsGxQqIgZMXE+/NKM9IcQTMY+8FOEwRBEARBb21zrvhRHIvDSEGX4vvFAken13XbfLMJvD/Nb6D/CxyLBP3AZ/cX+HjlDN0OfH636QUYS1wJvJdcCPcQLNETmK9Apu+JnsC8BZL+6cRbIFeP5sE40F4FJxwQ3Au6HKg5euNA+74OOPB7ZZ1wgFzAmgPEAmNwQKmAHAcIm3gcDkTvHAieOZC8/g8wfMzZc4D4OW3PgQHGLqa/lHYcWD3OhYTDy3NAYLClwwHB0aIcB5SGuxwcMD4CnQWGIAiCGPQEply6Tb0LggEAAAAASUVORK5CYII="/>
+    <Property Name="Variable" Value="SIGNAL:CAN:CHANNEL0:InstrumentsDemodbf:Lights:HeadLight"/>
+  </Control>
+  <Control Type="Label">
+    <Property Name="Name" Value="PicturesLabel"/>
+    <Property Name="Left" Value="136"/>
+    <Property Name="Top" Value="328"/>
+    <Property Name="Width" Value="280"/>
+    <Property Name="Height" Value="20"/>
+    <Property Name="Text" Value="Pictures chosen by Hazard and Head light"/>
   </Control>
 </BusmasterInstrument>

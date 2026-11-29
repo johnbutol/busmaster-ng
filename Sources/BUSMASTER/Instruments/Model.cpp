@@ -55,6 +55,17 @@ std::vector<PropDef> Signal(const char* decimals)
     };
 }
 
+// the condition of a LED (on when it holds) or of a picture (Image when it holds, else OffImage)
+std::vector<PropDef> Condition(const char* description)
+{
+    return
+    {
+        { "Condition", "Behavior", PropKind::Choice, "At least", description, { "At least", "At most", "Equal", "Not equal", "Between" } },
+        { "Threshold", "Behavior", PropKind::Number, "0.5", "Value compared with the value of the signal (decimal or hexadecimal, 0x...)", {} },
+        { "Threshold2", "Behavior", PropKind::Number, "1", "Upper limit of the condition Between", {} },
+    };
+}
+
 std::vector<PropDef> Join(std::initializer_list<std::vector<PropDef>> parts)
 {
     std::vector<PropDef> result;
@@ -105,11 +116,8 @@ std::vector<std::vector<PropDef>> MakeDefs()
         { "Alignment", "Appearance", PropKind::Choice, "Left", "Alignment of the text", { "Left", "Center", "Right" } },
     }
                                          });
-    defs[(int)ControlType::Led] = Join({ Layout(), Appearance("", ""), Signal("0"),
+    defs[(int)ControlType::Led] = Join({ Layout(), Appearance("", ""), Signal("0"), Condition("When the LED is on: value at least Threshold, at most Threshold, equal to Threshold, not equal to Threshold, or between Threshold and Threshold2 (both included)"),
     {
-        { "Condition", "Behavior", PropKind::Choice, "At least", "When the LED is on: value at least Threshold, at most Threshold, equal to Threshold, not equal to Threshold, or between Threshold and Threshold2 (both included)", { "At least", "At most", "Equal", "Not equal", "Between" } },
-        { "Threshold", "Behavior", PropKind::Number, "0.5", "Value compared with the value of the signal (decimal or hexadecimal, 0x...)", {} },
-        { "Threshold2", "Behavior", PropKind::Number, "1", "Upper limit of the condition Between", {} },
         { "OnColor", "Appearance", PropKind::Color, "#00D000", "Color of the LED when on", {} },
         { "OffColor", "Appearance", PropKind::Color, "#405040", "Color of the LED when off", {} },
         { "Shape", "Appearance", PropKind::Choice, "Round", "Shape of the LED", { "Round", "Square" } },
@@ -124,10 +132,14 @@ std::vector<std::vector<PropDef>> MakeDefs()
                                                  });
     defs[(int)ControlType::Picture] = Join({ Layout(),
     {
-        { "Image", "Appearance", PropKind::Image, "", "Image shown (click ... to choose a file: it is stored in the instrument)", {} },
+        { "Image", "Appearance", PropKind::Image, "", "Image shown (click ... to choose a file: it is stored in the instrument); with a signal, while the condition holds", {} },
+        { "OffImage", "Appearance", PropKind::Image, "", "With a signal: image shown while the condition does not hold, or before the first value; none: nothing shown then", {} },
         { "SizeMode", "Appearance", PropKind::Choice, "Zoom", "Stretch: fill the control. Zoom: as large as possible, keeping the proportions. Center: actual size.", { "Stretch", "Zoom", "Center" } },
         { "BackColor", "Appearance", PropKind::Color, "", "Background color; none: the color of the panel", {} },
-    }
+        { "Variable", "Signal", PropKind::Variable, "", "Signal that chooses the image (click ... to choose it); none: Image always", {} },
+        { "ValueType", "Signal", PropKind::Choice, "Physical", "Physical value (scaled) or raw value of the signal, compared with Threshold", { "Physical", "Raw" } },
+    },
+    Condition("When Image is shown (else OffImage): value at least Threshold, at most Threshold, equal to Threshold, not equal to Threshold, or between Threshold and Threshold2 (both included)")
                                            });
     defs[(int)ControlType::TrackBar] = Join({ Layout(), Appearance("", ""), Signal("0"),
     {
