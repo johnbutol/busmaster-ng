@@ -43,6 +43,9 @@ that is shown, the instrument is loaded again.
   Alt for no grid), the handles to resize, the handle at the bottom right corner of the panel to resize the panel.
   Arrow keys move by one pixel (Ctrl: by the grid), Shift+arrows resize. Double click a control to choose its signal
   (or the image of a picture).
+- **Control list** (above the property window): every control of the instrument with its type and signal, in the
+  order of the file (the first one at the back). A click selects a control, also one hidden under another;
+  Ctrl+click or Shift+click selects several. The selection is the same as on the panel.
 - **Property window** (F4): the properties of the selected control, or of the panel when nothing is selected. With
   several controls selected, a change applies to all of them.
 - **Signal**: the property *Variable* (or *Edit → Choose Signal*, Ctrl+L) lists the signals of the databases
@@ -50,7 +53,7 @@ that is shown, the instrument is loaded again.
 - **File**: New, Open, Save, Save As, Close, Close All, Close All But This One. Several instruments open at once,
   in tabs.
 - **Edit**: Undo / Redo (100 steps), Cut, Copy, Paste (also between instruments), Delete, Select All.
-- **View**: Property Window, Toolbox, Snap to Grid.
+- **View**: Property Window, Toolbox, Control List, Snap to Grid.
 - **Format**: Align (lefts, centers, rights, tops, middles, bottoms, to grid), Make Same Size, Horizontal and
   Vertical Spacing (make equal, increase, decrease, remove), Center in Form, Order (bring to front, send to back).
   The first control selected is the reference.

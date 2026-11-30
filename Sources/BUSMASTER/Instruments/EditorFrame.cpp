@@ -15,7 +15,8 @@ namespace Instruments
 {
 namespace
 {
-const UINT kTabsId = 100, kToolboxId = 101, kCanvasId = 102, kPropsId = 103;
+const UINT kTabsId = 100, kToolboxId = 101, kCanvasId = 102, kPropsId = 103, kListId = 104;
+const UINT WM_LIST_SELECTION = WM_APP + 20;    // the selection of the list, taken once its notifications are done
 const int kToolboxWidth = 170;
 const int kPropsWidth = 320;
 const char* const kFilter = "BUSMASTER instruments (*.bminst)|*.bminst|All files (*.*)|*.*||";
@@ -192,6 +193,8 @@ BEGIN_MESSAGE_MAP(EditorFrame, CFrameWnd)
     ON_WM_INITMENUPOPUP()
     ON_WM_GETMINMAXINFO()
     ON_NOTIFY(TCN_SELCHANGE, kTabsId, OnTabChange)
+    ON_NOTIFY(LVN_ITEMCHANGED, kListId, OnListItemChanged)
+    ON_MESSAGE(WM_LIST_SELECTION, OnListSelection)
     ON_REGISTERED_MESSAGE(AFX_WM_PROPERTY_CHANGED, OnPropertyChanged)
 END_MESSAGE_MAP()
 
@@ -282,6 +285,13 @@ int EditorFrame::OnCreate(LPCREATESTRUCT lpCreateStruct)
     mProps.SetVSDotNetLook(TRUE);
     mProps.MarkModifiedProperties(FALSE);
     mProps.SetFont(&mFont);
+    mList.Create(WS_CHILD | WS_VISIBLE | WS_BORDER | WS_TABSTOP | LVS_REPORT | LVS_SHOWSELALWAYS | LVS_NOSORTHEADER,
+                 CRect(0, 0, 10, 10), this, kListId);
+    mList.SetExtendedStyle(LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER);
+    mList.SetFont(&mFont);
+    mList.InsertColumn(0, "Control", LVCFMT_LEFT, 130);
+    mList.InsertColumn(1, "Type", LVCFMT_LEFT, 80);
+    mList.InsertColumn(2, "Signal", LVCFMT_LEFT, 200);
     return 0;
 }
 
@@ -316,6 +326,7 @@ void EditorFrame::BuildMenu()
     view.CreatePopupMenu();
     view.AppendMenu(MF_STRING, ID_VIEW_PROPS, "&Property Window\tF4");
     view.AppendMenu(MF_STRING, ID_VIEW_TOOLBOX, "&Toolbox\tCtrl+Alt+X");
+    view.AppendMenu(MF_STRING, ID_VIEW_CONTROLS, "Control &List");
     view.AppendMenu(MF_SEPARATOR);
     view.AppendMenu(MF_STRING, ID_VIEW_SNAP, "&Snap to Grid");
 
@@ -429,15 +440,29 @@ void EditorFrame::RecalcLayout(BOOL bNotify)
     int left = area.left, right = area.right;
     mToolbox.ShowWindow(mShowToolbox ? SW_SHOW : SW_HIDE);
     mProps.ShowWindow(mShowProps ? SW_SHOW : SW_HIDE);
+    mList.ShowWindow(mShowList ? SW_SHOW : SW_HIDE);
     if (mShowToolbox)
     {
         mToolbox.MoveWindow(left, area.top, kToolboxWidth, area.Height());
         left += kToolboxWidth;
     }
-    if (mShowProps)
+    if (mShowProps || mShowList)
     {
+        // on the right: the list of the controls above the property window
         int width = std::min(kPropsWidth, std::max(150, (right - left) / 2));
-        mProps.MoveWindow(right - width, area.top, width, area.Height());
+        int top = area.top;
+        if (mShowList)
+        {
+            int height = mShowProps ? std::max(100, area.Height() * 2 / 5) : area.Height();
+            mList.MoveWindow(right - width, top, width, height);
+            int signal = width - 4 - mList.GetColumnWidth(0) - mList.GetColumnWidth(1) - GetSystemMetrics(SM_CXVSCROLL);
+            mList.SetColumnWidth(2, std::max(60, signal));
+            top += height;
+        }
+        if (mShowProps)
+        {
+            mProps.MoveWindow(right - width, top, width, std::max(0, (int)area.bottom - top));
+        }
         right -= width;
     }
     CRect tabs(left, area.top, right, area.top + 26);
@@ -560,6 +585,7 @@ void EditorFrame::SetDirty()
     SetWindowText(title.c_str());
     mCanvas.UpdateScrollBars();
     mCanvas.Invalidate(FALSE);
+    UpdateList();
     ShowStatus();
 }
 
@@ -567,7 +593,124 @@ void EditorFrame::SelectionChanged()
 {
     BuildPropertyGrid();
     mCanvas.Invalidate(FALSE);
+    UpdateList();
     ShowStatus();
+}
+
+// ---- list of the controls
+void EditorFrame::UpdateList()
+{
+    if (mList.GetSafeHwnd() == nullptr)
+    {
+        return;
+    }
+    Document* doc = Doc();
+    std::vector<std::string> rows;
+    if (doc != nullptr)
+    {
+        for (const Control& c : doc->mInstrument.mControls)
+        {
+            std::string variable = c.Get("Variable");
+            rows.push_back(c.Get("Name") + '\t' + TypeTitle(c.mType) + '\t' + (variable.empty() ? "" : VariableLabel(variable)));
+        }
+    }
+    mUpdatingList = true;
+    mList.SetRedraw(FALSE);
+    if (rows != mListRows)
+    {
+        // rebuilt only when a control was added, removed, moved in the order or renamed
+        mList.DeleteAllItems();
+        for (int i = 0; i < (int)rows.size(); i++)
+        {
+            std::stringstream stream(rows[i]);
+            std::string name, type, signal;
+            std::getline(stream, name, '\t');
+            std::getline(stream, type, '\t');
+            std::getline(stream, signal, '\t');
+            mList.InsertItem(i, name.c_str());
+            mList.SetItemText(i, 1, type.c_str());
+            mList.SetItemText(i, 2, signal.c_str());
+        }
+        mListRows = rows;
+    }
+    for (int i = 0; i < mList.GetItemCount(); i++)
+    {
+        bool selected = doc != nullptr && doc->IsSelected(i);
+        if (((mList.GetItemState(i, LVIS_SELECTED) & LVIS_SELECTED) != 0) != selected)
+        {
+            mList.SetItemState(i, selected ? LVIS_SELECTED : 0, LVIS_SELECTED);
+        }
+    }
+    if (doc != nullptr && !doc->mSelection.empty())
+    {
+        mList.SetItemState(doc->mSelection.front(), LVIS_FOCUSED, LVIS_FOCUSED);
+        mList.EnsureVisible(doc->mSelection.front(), FALSE);
+    }
+    mList.SetRedraw(TRUE);
+    mList.Invalidate(FALSE);
+    mUpdatingList = false;
+}
+
+void EditorFrame::OnListItemChanged(NMHDR* header, LRESULT* pResult)
+{
+    *pResult = 0;
+    const NMLISTVIEW* item = reinterpret_cast<const NMLISTVIEW*>(header);
+    if (mUpdatingList || (item->uChanged & LVIF_STATE) == 0 ||
+        ((item->uOldState ^ item->uNewState) & LVIS_SELECTED) == 0)
+    {
+        return;
+    }
+    // a click gives several notifications (the others unselected, then this one): taken once, after them
+    if (!mListPending)
+    {
+        mListPending = true;
+        PostMessage(WM_LIST_SELECTION);
+    }
+}
+
+LRESULT EditorFrame::OnListSelection(WPARAM, LPARAM)
+{
+    mListPending = false;
+    Document* doc = Doc();
+    if (doc == nullptr)
+    {
+        return 0;
+    }
+    std::vector<int> selection;
+    POSITION pos = mList.GetFirstSelectedItemPosition();
+    while (pos != nullptr)
+    {
+        int index = mList.GetNextSelectedItem(pos);
+        if (index >= 0 && index < (int)doc->mInstrument.mControls.size())
+        {
+            selection.push_back(index);
+        }
+    }
+    // the reference of Format: the one that was already it if it stays selected, else the one clicked
+    int first = -1;
+    if (!doc->mSelection.empty() && std::find(selection.begin(), selection.end(), doc->mSelection.front()) != selection.end())
+    {
+        first = doc->mSelection.front();
+    }
+    else
+    {
+        int focused = mList.GetNextItem(-1, LVNI_FOCUSED);
+        if (std::find(selection.begin(), selection.end(), focused) != selection.end())
+        {
+            first = focused;
+        }
+    }
+    if (first >= 0)
+    {
+        selection.erase(std::find(selection.begin(), selection.end(), first));
+        selection.insert(selection.begin(), first);
+    }
+    if (selection != doc->mSelection)
+    {
+        doc->mSelection = selection;
+        SelectionChanged();
+    }
+    return 0;
 }
 
 void EditorFrame::ShowStatus()
@@ -966,6 +1109,7 @@ void EditorFrame::OnInitMenuPopup(CMenu* pPopupMenu, UINT, BOOL bSysMenu)
     }
     pPopupMenu->CheckMenuItem(ID_VIEW_PROPS, MF_BYCOMMAND | (mShowProps ? MF_CHECKED : MF_UNCHECKED));
     pPopupMenu->CheckMenuItem(ID_VIEW_TOOLBOX, MF_BYCOMMAND | (mShowToolbox ? MF_CHECKED : MF_UNCHECKED));
+    pPopupMenu->CheckMenuItem(ID_VIEW_CONTROLS, MF_BYCOMMAND | (mShowList ? MF_CHECKED : MF_UNCHECKED));
     pPopupMenu->CheckMenuItem(ID_VIEW_SNAP, MF_BYCOMMAND | (mGrid > 1 ? MF_CHECKED : MF_UNCHECKED));
 }
 
@@ -1054,6 +1198,10 @@ void EditorFrame::ExecuteCommand(UINT id)
             break;
         case ID_VIEW_TOOLBOX:
             mShowToolbox = !mShowToolbox;
+            RecalcLayout();
+            break;
+        case ID_VIEW_CONTROLS:
+            mShowList = !mShowList;
             RecalcLayout();
             break;
         case ID_VIEW_SNAP:

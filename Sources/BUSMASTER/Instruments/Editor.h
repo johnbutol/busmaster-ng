@@ -2,7 +2,8 @@
  * BUSMASTER-NG Instruments: the Instrument Editor.
  *
  * A window of its own with a toolbox (the control types: drag one onto the panel, or double click it), the panel
- * of the instrument being edited (several instruments in tabs), and the property window of the selected controls.
+ * of the instrument being edited (several instruments in tabs), the list of its controls and the property window
+ * of the selected controls.
  * Menus File, Edit (undo, redo, clipboard), View, Format (alignment, size, spacing, order) as in the add-on
  * BUSMASTER had, and the same file format as the instruments BUSMASTER shows.
  */
@@ -24,7 +25,7 @@ enum Command : UINT
     ID_FIRST = 33000,
     ID_NEW = ID_FIRST, ID_OPEN, ID_SAVE, ID_SAVEAS, ID_CLOSE, ID_CLOSEALL, ID_CLOSEOTHERS, ID_EXIT,
     ID_UNDO, ID_REDO, ID_CUT, ID_COPY, ID_PASTE, ID_DELETE, ID_SELECTALL, ID_CHOOSESIGNAL,
-    ID_VIEW_PROPS, ID_VIEW_TOOLBOX, ID_VIEW_SNAP,
+    ID_VIEW_PROPS, ID_VIEW_TOOLBOX, ID_VIEW_SNAP, ID_VIEW_CONTROLS,
     ID_ALIGN_LEFT, ID_ALIGN_CENTER, ID_ALIGN_RIGHT, ID_ALIGN_TOP, ID_ALIGN_MIDDLE, ID_ALIGN_BOTTOM, ID_ALIGN_GRID,
     ID_SIZE_WIDTH, ID_SIZE_HEIGHT, ID_SIZE_BOTH,
     ID_HSPACE_EQUAL, ID_HSPACE_INC, ID_HSPACE_DEC, ID_HSPACE_REMOVE,
@@ -171,6 +172,8 @@ protected:
     afx_msg void OnDestroy();
     afx_msg void OnInitMenuPopup(CMenu* pPopupMenu, UINT nIndex, BOOL bSysMenu);
     afx_msg void OnTabChange(NMHDR*, LRESULT*);
+    afx_msg void OnListItemChanged(NMHDR*, LRESULT*);
+    afx_msg LRESULT OnListSelection(WPARAM, LPARAM);
     afx_msg LRESULT OnPropertyChanged(WPARAM, LPARAM);
     afx_msg void OnGetMinMaxInfo(MINMAXINFO* lpMMI);
     DECLARE_MESSAGE_MAP()
@@ -178,6 +181,7 @@ protected:
 private:
     void BuildMenu();
     void BuildPropertyGrid();
+    void UpdateList();                      // the list of the controls: its rows, then the selection
     void UpdateTabs();
     void Activate(int index);
     bool CloseDocument(int index);          // asks to save; false if the user cancels
@@ -198,13 +202,20 @@ private:
     CTabCtrl mTabs;
     Toolbox mToolbox;
     PropertyGrid mProps;
+    // all the controls, in the order of the file (the first one at the back): a control hidden under
+    // another one is selected there
+    CListCtrl mList;
     CStatusBar mStatus;
     CMenu mMenu;
     CFont mFont;
     HACCEL mAccel = nullptr;
     bool mShowToolbox = true;
     bool mShowProps = true;
+    bool mShowList = true;
     bool mBuildingGrid = false;
+    bool mUpdatingList = false;             // the list is changed by the editor, not by the user
+    bool mListPending = false;              // a change of selection in the list waits to be taken
+    std::vector<std::string> mListRows;     // the text of the rows shown, to rebuild only when it changes
 };
 
 // Messages for the windows of the editor go through its PreTranslateMessage (keys, property window), which
