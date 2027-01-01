@@ -102,7 +102,7 @@ jobs:
             }
           }
           # the drivers built from this repository must be there
-          foreach ($dll in "CAN_IXXAT_VCI.dll", "CAN_PEAK_PCANBasic.dll", "CAN_STUB.dll") {
+          foreach ($dll in "CAN_IXXAT_VCI.dll", "CAN_PEAK_PCANBasic.dll", "CAN_STUB.dll", "CAN_Teensy_Pico.dll") {
             if (-not (Test-Path "Sources\BUSMASTER\BIN\Release\$dll")) { throw "$dll was not built" }
           }
           exit 0

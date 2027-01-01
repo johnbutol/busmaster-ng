@@ -199,6 +199,7 @@ enum
     DRIVER_CAN_IVIEW,
     DRIVER_CAN_ISOLAR,
     DRIVER_CAN_PEAK_PCANBASIC,  // BUSMASTER-NG: same list as in DIL_CAN.cpp
+    DRIVER_CAN_TEENSY_PICO,
     DIL_TOTAL,          // Its value must be <= MAX_DILS
     DAL_NONE = ~0x0
 };
@@ -9662,6 +9663,7 @@ static const char* pszGetCanDriverFileName(DWORD dwDriverId)
         case DRIVER_CAN_IVIEW:      return "CAN_i-VIEW.dll";
         case DRIVER_CAN_ISOLAR:     return "CAN_ISOLAR_EVE_VCAN.dll";
         case DRIVER_CAN_PEAK_PCANBASIC: return "CAN_PEAK_PCANBasic.dll";
+        case DRIVER_CAN_TEENSY_PICO:     return "CAN_Teensy_Pico.dll";
         default:                    return nullptr;
     }
 }
@@ -13848,6 +13850,15 @@ void CMainFrame::LoadControllerConfigData(SCONTROLLER_DETAILS& sController, xmlN
         {
             sController.m_unDataBitRate = atoi(strVar.c_str());
         }
+        // BUSMASTER-NG: whether the channel runs in CAN FD mode, and the debug / self test flag of the driver
+        if (xmlUtils::GetDataFrmNode(pNodePtr,"CANFD_Enabled",strVar))
+        {
+            sController.m_bcanFDEnabled = (atoi(strVar.c_str()) != 0);
+        }
+        if (xmlUtils::GetDataFrmNode(pNodePtr,"Debug",strVar))
+        {
+            sController.m_bDebug = atoi(strVar.c_str());
+        }
         if (xmlUtils::GetDataFrmNode(pNodePtr,"CANFD_SamplePoint",strVar))
         {
             sController.m_unDataSamplePoint = atoi(strVar.c_str());
@@ -13939,6 +13950,10 @@ INT CMainFrame::nGetControllerID(std::string strDriverName)
     else if (strDriverName == "ETAS ISOLAR-EVE")
     {
         nDriverID = DRIVER_CAN_ISOLAR;
+    }
+    else if (strDriverName == "Teensy / Pico" || strDriverName == "Teensy 4.0")   // new and old name of the menu entry
+    {
+        nDriverID = DRIVER_CAN_TEENSY_PICO;
     }
     else
     {
@@ -16915,6 +16930,8 @@ void CMainFrame::SaveConfigDataToXML( SCONTROLLER_DETAILS& controller, xmlNodePt
     strVar = strData.c_str();
     xmlNewChild( pNodePtr, nullptr, BAD_CAST "CANFD_BaudRate", BAD_CAST strVar );
 
+    xmlNewChild( pNodePtr, nullptr, BAD_CAST "CANFD_Enabled", BAD_CAST (controller.m_bcanFDEnabled ? "1" : "0") );
+
     std::stringstream stream12;
     stream12 << controller.m_unDataSamplePoint;
     strData = stream12.str();
@@ -16995,6 +17012,7 @@ void CMainFrame::vInitialize( SCONTROLLER_DETAILS& controller, BOOL bUpdateHWDes
 
     /* CAN FD related parameters */
 	controller.m_bcanFDEnabled = FALSE;
+	controller.m_bDebug = FALSE;
 	controller.m_bSupportCANFD = FALSE;
     controller.m_unDataBitRate = 2000000;
     controller.m_unDataSamplePoint = 70;

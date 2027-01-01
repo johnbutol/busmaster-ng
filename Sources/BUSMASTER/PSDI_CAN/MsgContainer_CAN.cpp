@@ -48,7 +48,7 @@ const int nBitsIn4Bytes          = 32;
 #define MAKE_ERROR_MESSAGE_TYPE(ERRID)      (ERRID | 0x40000000)
 #define COLOUR_ERROR_MSG                     RGB(255, 0, 0);
 
-const int ERRORS_DEFINED = 15;
+const int ERRORS_DEFINED = 17;
 
 // Dummy structure to get rid of Reference init
 struct sERRORMSGINFO
@@ -73,6 +73,9 @@ static SERRORMSGINFO sg_asErrorEntry[ERRORS_DEFINED] =
     { FORM_ERROR_TX, "Bus Error - Form Error(Tx)" },
     { STUFF_ERROR_TX, "Bus Error - Stuff Error(Tx)" },
     { OTHER_ERROR_TX, "Bus Error - Other Error(Tx)" },
+    // BUSMASTER-NG: acknowledgement errors (no receiver acknowledged the frame)
+    { ACK_ERROR_TX, "Bus Error - Ack Error(Tx)" },
+    { ACK_ERROR_RX, "Bus Error - Ack Error(Rx)" },
     { ERROR_DEVICE_BUFF_OVERFLOW, "Controller Buffer Overflow" },
     { ERROR_DRIVER_BUFF_OVERFLOW, "Driver Buffer Overflow" },
     { ERROR_APPLICATION_BUFF_OVERFLOW, "Application Buffer Overflow" },

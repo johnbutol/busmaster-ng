@@ -36,7 +36,7 @@ struct sERRORMSGINFO
 };
 typedef sERRORMSGINFO SERRORMSGINFO;
 typedef sERRORMSGINFO* PERRORMSGINFO;
-const int ERRORS_DEFINED = 15;
+const int ERRORS_DEFINED = 17;
 
 
 static SERRORMSGINFO sg_asErrorEntry[ERRORS_DEFINED] =
@@ -52,6 +52,9 @@ static SERRORMSGINFO sg_asErrorEntry[ERRORS_DEFINED] =
     {FORM_ERROR_TX,       "Bus Error - Form Error(Tx)"},
     {STUFF_ERROR_TX,      "Bus Error - Stuff Error(Tx)"},
     {OTHER_ERROR_TX,      "Bus Error - Other Error(Tx)"},
+    // BUSMASTER-NG: acknowledgement errors (no receiver acknowledged the frame); shown as "Error code: F0" before
+    {ACK_ERROR_TX,        "Bus Error - Ack Error(Tx)"},
+    {ACK_ERROR_RX,        "Bus Error - Ack Error(Rx)"},
     {ERROR_DEVICE_BUFF_OVERFLOW,        "Controller Buffer Overflow"},
     {ERROR_DRIVER_BUFF_OVERFLOW,        "Driver Buffer Overflow"},
     {ERROR_APPLICATION_BUFF_OVERFLOW,   "Application Buffer Overflow"},
@@ -300,7 +303,17 @@ void CFormatMsgCAN::vFormatCANDataMsg(STCANDATA* pMsgCAN,
     /* If it is a CAN FD frame */
     if ( pMsgCAN->m_uDataInfo.m_sCANMsg.m_bCANFD )
     {
-        strcpy_s(&CurrDataCAN->m_acType[1], LENGTH_STR_TYPE_CAN, "-fd");
+        // BUSMASTER-NG: "-brs" when the data was sent at the data bit rate,
+        // "-esi" when the transmitter was error passive
+        strcpy_s(&CurrDataCAN->m_acType[1], LENGTH_STR_TYPE_CAN - 1, "-fd");
+        if (pMsgCAN->m_uDataInfo.m_sCANMsg.m_bBRS)
+        {
+            strcat_s(CurrDataCAN->m_acType, LENGTH_STR_TYPE_CAN, "-brs");
+        }
+        if (pMsgCAN->m_uDataInfo.m_sCANMsg.m_bESI)
+        {
+            strcat_s(CurrDataCAN->m_acType, LENGTH_STR_TYPE_CAN, "-esi");
+        }
     }
     else if (pMsgCAN->m_uDataInfo.m_sCANMsg.m_ucRTR != 0) // CANFD cannot have RTR frames
     {

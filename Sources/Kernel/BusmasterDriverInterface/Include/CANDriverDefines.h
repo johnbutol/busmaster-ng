@@ -144,6 +144,12 @@ public:
 
     /* CAN FD frame */
     bool m_bCANFD;
+
+    /* BUSMASTER-NG: CAN FD bit rate switch, the data is sent at the data bit rate */
+    bool m_bBRS;
+
+    /* BUSMASTER-NG: CAN FD error state indicator, set by an error passive transmitter */
+    bool m_bESI;
 } ;
 
 

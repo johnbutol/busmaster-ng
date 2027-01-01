@@ -68,6 +68,7 @@ enum
     DRIVER_CAN_IVIEW,
     DRIVER_CAN_ISOLAR,
     DRIVER_CAN_PEAK_PCANBASIC,  // BUSMASTER-NG: PEAK interfaces through PCAN-Basic (new ids only at the end)
+    DRIVER_CAN_TEENSY_PICO,
     DIL_TOTAL,          // Its value must be <= MAX_DILS
     DAL_NONE = ~0x0
 };
@@ -90,6 +91,7 @@ static ENTRY_DIL sg_ListDIL[] =
     {DRIVER_CAN_NSI,        "&NSI CAN-API"      },
     {DRIVER_CAN_PEAK_PCANBASIC, "PEAK PCAN-B&asic" },
     {DRIVER_CAN_PEAK_USB,   "&PEAK USB (Legacy)" },  // BUSMASTER-NG: the closed 2017 driver, kept next to PCAN-Basic
+    {DRIVER_CAN_TEENSY_PICO,     "&Teensy / Pico"    },
     {DRIVER_CAN_VECTOR_XL,  "&Vector XL"        },
     {DRIVER_CAN_VSCOM,      "VScom &CAN-API"    },
 };
@@ -186,6 +188,7 @@ void CDIL_CAN::vInitialize(SCONTROLLER_DETAILS& controller, BOOL bUpdateHWDesc)
 
 	/* CAN FD related parameters */
 	controller.m_bcanFDEnabled = FALSE;
+	controller.m_bDebug = FALSE;
 	controller.m_bSupportCANFD = FALSE;
 	controller.m_unDataBitRate = 2000000;
 	controller.m_unDataSamplePoint = 70;
@@ -358,6 +361,9 @@ HRESULT CDIL_CAN::DILC_SelectDriver(DWORD dwDriverID, HWND hWndOwner)
                 break;
             case DRIVER_CAN_PEAK_PCANBASIC:
                 m_hDll = LoadLibrary("CAN_PEAK_PCANBasic.dll");
+                break;
+            case DRIVER_CAN_TEENSY_PICO:
+                m_hDll = LoadLibrary("CAN_Teensy_Pico.dll");
                 break;
             case DAL_NONE:
                 DILC_PerformClosureOperations();

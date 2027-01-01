@@ -37,6 +37,10 @@ UINT gunSendMsg_CAN(STCAN_MSG* psTxMsg, HMODULE hModule)
     sMsg.m_ucEXTENDED = psTxMsg->m_ucEXTENDED;
     sMsg.m_ucDataLen = psTxMsg->m_ucDataLen;
 	sMsg.m_bCANFD = psTxMsg->m_bCANFD;
+	// BUSMASTER-NG: a node has no bit rate switch flag: its CAN FD frames are sent with it,
+	// as they were before the flag existed (a node built earlier leaves the field undefined)
+	sMsg.m_bBRS = sMsg.m_bCANFD;
+	sMsg.m_bESI = false;
 	if (sMsg.m_ucDataLen > 8 && sMsg.m_bCANFD == false)
 	{
 		sMsg.m_ucDataLen = 8;

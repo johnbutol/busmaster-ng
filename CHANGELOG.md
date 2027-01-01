@@ -8,9 +8,62 @@ The history of the original BUSMASTER up to v3.2.x is in [docs/history](docs/his
 
 ## Unreleased
 
+**Drivers**
+- New driver **Teensy / Pico** (`CAN_Teensy_Pico.dll`): a Teensy 4.0 with CAN transceivers becomes a two-channel CAN
+  interface (CAN1 and CAN3 of the Teensy, for example on the "Ultimate Breakout Board for Teensy 4.0"). Its
+  firmware is in a project of its own, *busmaster-can-boards*, and has to be loaded on the Teensy once;
+  Windows 10 / 11 need no driver for its USB serial port.
+  - Classic CAN, standard and extended identifiers, remote frames, any bit rate from 5 kbit/s to 1 Mbit/s the
+    controller can make; listen only mode.
+  - **CAN FD** (ISO) on the CAN3 channel: in *Hardware Selection* select the channel and click *Advanced* to switch
+    it on and choose the data bit rate (250, 500 kbit/s, 1, 2, 3 or 4 Mbit/s). Frames of up to 64 bytes are
+    received and sent, with or without bit rate switch (BRS). The firmware
+    of the Teensy must be the one of this version (protocol 2).
+  - *Advanced* also has a **self test**: the frames of the channel are looped inside the controller and nothing is
+    sent to the bus, to try a channel (CAN FD too) without a second node.
+  - Frames are time stamped on the Teensy (microseconds); sent frames are shown when they are really on the bus.
+  - Error counters, and bus errors as error frames.
+  - Several boards can be used together; the configuration remembers which controller is which channel.
+  - Tested with one Teensy 4.0 on that breakout board, its two CAN ports wired together on a bus with
+    another node: 200 frames sent between the two channels in both directions (standard, extended, remote),
+    all received in order and without bus errors; in BUSMASTER-NG, hardware selection, connection, reception
+    on both channels and sending from the Transmit window. Not tested yet: listen only mode, several boards.
+  - CAN FD is tested with the self test (every frame length, with and without bit rate switch, at 125 k / 500 k,
+    500 k / 2 M and 1 M / 4 M bit/s; in BUSMASTER-NG a 64 byte *Std FD* frame sent from the Transmit window and
+    shown as sent and received) and, for the arbitration bit rate, with classic frames on that bus.
+    On a bus with a Pico CAN board rev C (MCP2518FD): 64 byte frames with bit rate switch sent by the Teensy at
+    500 k / 2 M and 500 k / 4 M bit/s, received and acknowledged; their CRC was checked with an oscilloscope.
+
+- The same driver works with a **Raspberry Pi Pico 2** (three CAN channels) or a
+  **Pico** (two channels) loaded with its firmware (*busmaster-can-boards* too) and one 3.3 V CAN
+  transceiver for each channel. The Pico has no CAN controller: CAN is done in software by the can2040 library
+  (Kevin O'Connor), so there is no listen only mode (refused with a message), no error counters and no bus off;
+  classic CAN only.
+  - Tested without transceivers, the channels of the board wired together through diodes and a pull-up: a
+    Pico 2 (three channels) and a Pico (two channels). BUSMASTER-NG finds the board, lists its channels, connects
+    and disconnects; listen only and wrong bit rates are refused. 100 frames from each channel (standard, extended,
+    remote), all received by the other channels in order: Pico 2 from 25 kbit/s to 1 Mbit/s, Pico from 25 to
+    800 kbit/s (1 Mbit/s failed on that wiring). From 500 kbit/s a few bus errors, recovered.
+    **Not tested with transceivers on a real bus.**
+    The driver was checked again with the Teensy (200 frames between its two channels).
+
 **Start-up**
 - The program no longer hangs on the splash screen with the Simulation driver when another BUSMASTER-NG on the PC (an
   installed one and a build folder) had registered its own simulation engine.
+
+**Message window**
+- The type of a CAN FD frame shows its bit rate switch and error state indicator: *s-fd*, *s-fd-brs*, *x-fd-brs-esi*.
+- Acknowledgement errors have a text (they were shown as "Error code: F0").
+
+**Transmit window**
+- CAN FD frames: the message types *Std FD* and *Ext FD*, and *Std FD BRS* and *Ext FD BRS* with
+  bit rate switch, with 0 to 8, 12, 16, 20, 24, 32, 48 or 64 data bytes (a length in between is rounded up). The
+  signal matrix shows the first 8 bytes. A driver without CAN FD, or a channel that is not in CAN FD mode, does not
+  send them.
+
+**Configuration**
+- The CAN FD mode of a channel is saved in the configuration file (it was not: only the data bit rate was).
+- Configurations saved with the Teensy driver under its first name (*Teensy 4.0*) open with it.
 
 ## 3.7.6 "Overdrive" - 2026-11-19
 
