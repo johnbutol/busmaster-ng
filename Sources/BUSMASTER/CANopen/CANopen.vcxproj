@@ -102,6 +102,9 @@
     <ClCompile Include="CANopenDecoder.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="CANopenSdoClient.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="CANopenMonitor.cpp" />
     <ClCompile Include="CANopenWnd.cpp" />
     <ClCompile Include="CANopenFrame.cpp" />
@@ -111,6 +114,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="CANopenDecoder.h" />
+    <ClInclude Include="CANopenSdoClient.h" />
     <ClInclude Include="CANopenMonitor.h" />
     <ClInclude Include="CANopenWnd.h" />
     <ClInclude Include="CANopenFrame.h" />

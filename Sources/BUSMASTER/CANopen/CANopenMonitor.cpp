@@ -122,6 +122,7 @@ DWORD WINAPI CCANopenMonitor::ThreadProc(LPVOID pParam)
             break;
         }
         pThis->ReadBuffer();
+        pThis->SdoTick();
     }
     return 0;
 }
@@ -160,6 +161,12 @@ void CCANopenMonitor::ReadBuffer()
         EnterCriticalSection(&m_cs);
         m_decoder.decode(frame, events);
         LeaveCriticalSection(&m_cs);
+
+        /* the answers of a node simulated by BUSMASTER are frames sent, so both directions are taken */
+        if (!frame.ext && !frame.rtr && !frame.fd && frame.id > 0x580 && frame.id <= 0x5FF)
+        {
+            SdoFrame(frame);
+        }
     }
     if (events.empty())
     {
@@ -175,6 +182,115 @@ void CCANopenMonitor::ReadBuffer()
         m_dropped += excess;
     }
     LeaveCriticalSection(&m_cs);
+}
+
+bool CCANopenMonitor::SendFrame(uint8_t channel, uint32_t id, const uint8_t* data, uint8_t length)
+{
+    if (!m_bAttached || m_pDil == nullptr)
+    {
+        return false;
+    }
+    STCAN_MSG sMsg;
+    memset(&sMsg, 0, sizeof(sMsg));
+    sMsg.m_unMsgID = id;
+    sMsg.m_ucDataLen = length;
+    sMsg.m_ucChannel = channel;
+    memcpy(sMsg.m_ucData, data, length);
+    return m_pDil->DILC_SendMsg(m_dwClientId, sMsg) == S_OK;
+}
+
+bool CCANopenMonitor::SendNmt(uint8_t channel, uint8_t command, uint8_t node)
+{
+    const uint8_t data[2] = { command, node };
+    return SendFrame(channel, 0x000, data, 2);
+}
+
+/* SDO client. m_sdoSendMutex is held from the change of the transfer to the end of the sending, so that the abort of
+   a transfer cannot leave after the first request of the next one. m_cs is not held while sending: the driver may
+   have to wait. */
+
+void CCANopenMonitor::SdoSend(const std::vector<canopen::SdoClient::Request>& requests)
+{
+    if (requests.empty())
+    {
+        return;
+    }
+    EnterCriticalSection(&m_cs);
+    const uint8_t channel = m_sdo.result().channel;
+    const uint8_t node = m_sdo.result().node;
+    LeaveCriticalSection(&m_cs);
+
+    for (const canopen::SdoClient::Request& request : requests)
+    {
+        if (!SendFrame(channel, 0x600u + node, request.data, 8))
+        {
+            EnterCriticalSection(&m_cs);
+            m_sdo.sendFailed();
+            LeaveCriticalSection(&m_cs);
+            return;
+        }
+    }
+}
+
+void CCANopenMonitor::SdoFrame(const canopen::Frame& frame)
+{
+    std::lock_guard<std::mutex> lock(m_sdoSendMutex);
+    std::vector<canopen::SdoClient::Request> requests;
+    EnterCriticalSection(&m_cs);
+    m_sdo.frame(frame.channel, frame.id, frame.data, frame.len, GetTickCount(), requests);
+    LeaveCriticalSection(&m_cs);
+    SdoSend(requests);
+}
+
+void CCANopenMonitor::SdoTick()
+{
+    std::lock_guard<std::mutex> lock(m_sdoSendMutex);
+    std::vector<canopen::SdoClient::Request> requests;
+    EnterCriticalSection(&m_cs);
+    m_sdo.tick(GetTickCount(), requests);
+    LeaveCriticalSection(&m_cs);
+    SdoSend(requests);
+}
+
+bool CCANopenMonitor::SdoStarted(bool bStarted, const std::vector<canopen::SdoClient::Request>& requests,
+                                 std::string& error)
+{
+    if (!bStarted)
+    {
+        error = "A transfer is in progress.";
+        return false;
+    }
+    SdoSend(requests);
+    return true;
+}
+
+bool CCANopenMonitor::SdoRead(uint8_t channel, uint8_t node, uint16_t index, uint8_t sub, std::string& error)
+{
+    std::lock_guard<std::mutex> lock(m_sdoSendMutex);
+    std::vector<canopen::SdoClient::Request> requests;
+    EnterCriticalSection(&m_cs);
+    const bool bStarted = m_sdo.read(channel, node, index, sub, GetTickCount(), requests);
+    LeaveCriticalSection(&m_cs);
+    return SdoStarted(bStarted, requests, error);
+}
+
+bool CCANopenMonitor::SdoWrite(uint8_t channel, uint8_t node, uint16_t index, uint8_t sub,
+                               const std::vector<uint8_t>& data, std::string& error)
+{
+    std::lock_guard<std::mutex> lock(m_sdoSendMutex);
+    std::vector<canopen::SdoClient::Request> requests;
+    EnterCriticalSection(&m_cs);
+    const bool bStarted = m_sdo.write(channel, node, index, sub, data, GetTickCount(), requests);
+    LeaveCriticalSection(&m_cs);
+    return SdoStarted(bStarted, requests, error);
+}
+
+canopen::SdoClient::Result CCANopenMonitor::SdoResult()
+{
+    EnterCriticalSection(&m_cs);
+    const canopen::SdoClient::Result result = m_sdo.result();
+    LeaveCriticalSection(&m_cs);
+    return result;
 }
 
 void CCANopenMonitor::TakeEvents(std::vector<canopen::Event>& events, size_t& dropped)

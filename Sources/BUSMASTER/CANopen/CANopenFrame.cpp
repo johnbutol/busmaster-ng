@@ -133,11 +133,7 @@ void CCANopenFrame::OnSetFocus(CWnd* pOldWnd)
     CMDIChildWnd::OnSetFocus(pOldWnd);
     if (m_omContent.GetSafeHwnd() != nullptr)
     {
-        CWnd* pEvents = m_omContent.GetDlgItem(IDC_CO_EVENTS);
-        if (pEvents != nullptr)
-        {
-            pEvents->SetFocus();
-        }
+        m_omContent.RestoreFocus();
     }
 }
 

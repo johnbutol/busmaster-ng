@@ -8,7 +8,7 @@ The history of the original BUSMASTER up to v3.2.x is in [docs/history](docs/his
 
 ## Unreleased
 
-**CANopen** (first version: passive analysis of the CAN traffic)
+**CANopen** (first version: analysis of the CAN traffic, SDO client and NMT commands)
 - *CAN → Protocols → CANopen* opens a window with the nodes seen on the bus and the decoded events: NMT, SYNC,
   TIME, EMCY, PDO, SDO (expedited, segmented and block transfers, with the abort codes), heartbeat, boot-up, node
   guarding and LSS, for the identifiers of the CiA 301 predefined connection set.
@@ -19,7 +19,13 @@ The history of the original BUSMASTER up to v3.2.x is in [docs/history](docs/his
   message window.
 - A right click on the column titles hides or shows columns and filters the event types; a right click on a node
   shows only its events. Ctrl+C copies the selected events.
-- Not yet: sending NMT or SDO commands, EDS files, the meaning of the PDO contents, COB-IDs changed from their
+- **Read and write the objects of a node** (SDO client): the line at the bottom of the window takes the channel, the
+  node (click it in the list), the index and sub-index in hexadecimal, the type and the value. The result, or the
+  reason of the refusal, is shown below. Expedited and segmented transfers on the default identifiers, one object at a
+  time; no block transfer. What is typed there is not given to the key handlers of the simulated nodes.
+- **NMT commands** (right click in the node list): start, stop, pre-operational, reset node and reset communication, to
+  one node or to all the nodes of the channel.
+- Not yet: EDS files, the meaning of the PDO contents, COB-IDs changed from their
   defaults, and saving the window settings in the configuration.
 
 ## 3.5.0 "Overdrive" - 2026-11-10

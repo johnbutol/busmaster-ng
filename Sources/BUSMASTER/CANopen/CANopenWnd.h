@@ -53,6 +53,9 @@ public:
     /** Text of the status line, for example why the analysis could not start */
     void SetStatus(const CString& omStatus);
 
+    /** Gives the focus back to the control that had it last */
+    void RestoreFocus();
+
     int DialogUnitsX(int du);
     int DialogUnitsY(int du);
 
@@ -60,6 +63,7 @@ protected:
     virtual BOOL OnInitDialog();
     virtual void OnOK();
     virtual void OnCancel();
+    virtual BOOL PreTranslateMessage(MSG* pMsg);
 
     afx_msg void OnSize(UINT nType, int cx, int cy);
     afx_msg void OnTimer(UINT_PTR nIDEvent);
@@ -69,6 +73,11 @@ protected:
     afx_msg void OnEventsKeyDown(NMHDR* pNMHDR, LRESULT* pResult);
     afx_msg void OnHeaderBeginTrack(NMHDR* pNMHDR, LRESULT* pResult);
     afx_msg void OnContextMenu(CWnd* pWnd, CPoint point);
+    afx_msg void OnNodesItemChanged(NMHDR* pNMHDR, LRESULT* pResult);
+    afx_msg void OnListSetFocus(NMHDR* pNMHDR, LRESULT* pResult);
+    afx_msg void OnSdoEditSetFocus(UINT nID);
+    afx_msg void OnSdoRead();
+    afx_msg void OnSdoWrite();
     DECLARE_MESSAGE_MAP()
 
 private:
@@ -104,6 +113,10 @@ private:
     int64_t NowTick(const CCANopenMonitor::TimeBase& base) const;
     CString CellText(size_t item, int nColumn) const;
     void CopySelection();
+    void StartSdo(bool bWrite);
+    static void AddNmtItems(CMenu& menu, UINT uFirst);
+    void SendNmt(int nCommand, int nChannel, int nNode);
+    void ShowSdoResult();
 
     CCANopenMonitor& m_monitor;
     CListCtrl m_omNodes;
@@ -119,6 +132,9 @@ private:
     Column m_asEventColumns[8];
     Column m_asNodeColumns[7];
     CString m_omStatus;
+    bool m_bSdoPending;                 ///< an SDO transfer was started and its result is not shown yet
+    canopen::SdoType m_eSdoType;        ///< type chosen when it was started
+    int m_nFocusId;                     ///< control that had the focus last
     size_t m_unLost;
     int64_t m_nFirstTick;       ///< for relative times when the driver gives no time base
     bool m_bFirstTick;

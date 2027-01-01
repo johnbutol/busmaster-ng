@@ -28,6 +28,7 @@
 #include <mutex>
 
 #include "CANopenDecoder.h"
+#include "CANopenSdoClient.h"
 
 class CBaseDIL_CAN;
 class STCANDATA;
@@ -59,6 +60,16 @@ public:
 
     /** Forgets the events not yet taken, the nodes and the transfers in progress */
     void Clear();
+
+    /** Sends an NMT command (CiA 301: 1 start, 2 stop, 128 pre-operational, 129 reset node, 130 reset
+     *  communication) to a node, or to all the nodes of the channel with node 0. False if it was not sent. */
+    bool SendNmt(uint8_t channel, uint8_t command, uint8_t node);
+
+    /** Read or write an object of a node; one transfer at a time. False if it could not start: see error. */
+    bool SdoRead(uint8_t channel, uint8_t node, uint16_t index, uint8_t sub, std::string& error);
+    bool SdoWrite(uint8_t channel, uint8_t node, uint16_t index, uint8_t sub, const std::vector<uint8_t>& data,
+                  std::string& error);
+    canopen::SdoClient::Result SdoResult();
 
     /** Mapping between the time stamps and the local time, given by the driver at the connection */
     struct TimeBase
@@ -93,6 +104,11 @@ private:
     static std::mutex s_timeBaseMutex;
     static DWORD WINAPI ThreadProc(LPVOID pParam);
     void ReadBuffer();
+    void SdoFrame(const canopen::Frame& frame);
+    void SdoTick();
+    bool SdoStarted(bool bStarted, const std::vector<canopen::SdoClient::Request>& requests, std::string& error);
+    bool SendFrame(uint8_t channel, uint32_t id, const uint8_t* data, uint8_t length);
+    void SdoSend(const std::vector<canopen::SdoClient::Request>& requests);
 
     CMsgBufFSE<STCANDATA>* m_pBuffer;
     CBaseDIL_CAN* m_pDil;
@@ -101,8 +117,11 @@ private:
     HANDLE m_hThread;
     HANDLE m_hStop;
 
+    std::mutex m_sdoSendMutex;      ///< keeps the SDO frames in order; taken before m_cs, held while sending
+
     CRITICAL_SECTION m_cs;          ///< protects what follows
     canopen::Decoder m_decoder;
+    canopen::SdoClient m_sdo;
     std::vector<canopen::Event> m_pending;
     size_t m_dropped;
 };

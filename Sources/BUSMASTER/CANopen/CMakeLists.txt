@@ -1,6 +1,7 @@
 set(sources
   CANopen.cpp
   CANopenDecoder.cpp
+  CANopenSdoClient.cpp
   CANopenMonitor.cpp
   CANopenWnd.cpp
   CANopenFrame.cpp
@@ -8,6 +9,7 @@ set(sources
 
 set(headers
   CANopenDecoder.h
+  CANopenSdoClient.h
   CANopenMonitor.h
   CANopenWnd.h
   CANopenFrame.h

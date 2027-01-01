@@ -85,6 +85,17 @@ const struct { const char* name; uint32_t mask; } sg_asTypeGroups[] =
 const int TYPE_GROUPS = sizeof(sg_asTypeGroups) / sizeof(sg_asTypeGroups[0]);
 const uint32_t ALL_TYPES = (TypeBit(EventType::Other) << 1) - 1;
 
+/* NMT commands (CiA 301), in the order of the menu */
+const struct { const char* name; uint8_t command; } sg_asNmt[] =
+{
+    { "Start (operational)",     0x01 },
+    { "Stop",                    0x02 },
+    { "Enter pre-operational",   0x80 },
+    { "Reset node",              0x81 },
+    { "Reset communication",     0x82 },
+};
+const int NMT_COMMANDS = sizeof(sg_asNmt) / sizeof(sg_asNmt[0]);
+
 /* Commands of the context menus */
 enum : UINT
 {
@@ -96,6 +107,8 @@ enum : UINT
     CMD_SELECT_ALL,
     CMD_ONLY_NODE,
     CMD_ALL_NODES,
+    CMD_NMT_NODE     = 500,     // + command of sg_asNmt
+    CMD_NMT_ALL      = 600,     // + command of sg_asNmt
 };
 }
 
@@ -111,6 +124,12 @@ BEGIN_MESSAGE_MAP(CCANopenWnd, CDialog)
     ON_NOTIFY(HDN_DIVIDERDBLCLICKA, 0, OnHeaderBeginTrack)
     ON_NOTIFY(HDN_DIVIDERDBLCLICKW, 0, OnHeaderBeginTrack)
     ON_WM_CONTEXTMENU()
+    ON_NOTIFY(LVN_ITEMCHANGED, IDC_CO_NODES, OnNodesItemChanged)
+    ON_NOTIFY(NM_SETFOCUS, IDC_CO_NODES, OnListSetFocus)
+    ON_NOTIFY(NM_SETFOCUS, IDC_CO_EVENTS, OnListSetFocus)
+    ON_CONTROL_RANGE(EN_SETFOCUS, IDC_CO_SDO_CHANNEL, IDC_CO_SDO_VALUE, OnSdoEditSetFocus)
+    ON_BN_CLICKED(IDC_CO_SDO_READ, OnSdoRead)
+    ON_BN_CLICKED(IDC_CO_SDO_WRITE, OnSdoWrite)
 END_MESSAGE_MAP()
 
 CCANopenWnd::CCANopenWnd(CCANopenMonitor& monitor)
@@ -118,6 +137,9 @@ CCANopenWnd::CCANopenWnd(CCANopenMonitor& monitor)
     , m_ullFirstRow(0)
     , m_unTypes(ALL_TYPES & ~TypeBit(EventType::Other))
     , m_nNodeFilter(-1)
+    , m_bSdoPending(false)
+    , m_eSdoType(canopen::SdoType::Automatic)
+    , m_nFocusId(IDC_CO_EVENTS)
     , m_unLost(0)
     , m_nFirstTick(0)
     , m_bFirstTick(true)
@@ -171,6 +193,15 @@ BOOL CCANopenWnd::OnInitDialog()
         m_omEvents.InsertColumn(i, sg_asEventColumns[i].title, sg_asEventColumns[i].format,
                                 DialogUnitsX(sg_asEventColumns[i].width));
     }
+    CComboBox* pTypes = static_cast<CComboBox*>(GetDlgItem(IDC_CO_SDO_TYPE));
+    for (int i = 0; i < (int)canopen::SdoType::Count; i++)
+    {
+        pTypes->AddString(canopen::sdoTypeName((canopen::SdoType)i));
+    }
+    pTypes->SetCurSel(0);
+    SetDlgItemText(IDC_CO_SDO_CHANNEL, "1");
+    SetDlgItemText(IDC_CO_SDO_SUB, "0");
+    SetDlgItemText(IDC_CO_SDO_RESULT, "Read or write an object of a node: click the node in the list, or type its number.");
     m_bLayoutReady = true;
     CRect omClient;
     GetClientRect(&omClient);
@@ -197,6 +228,192 @@ void CCANopenWnd::OnDestroy()
     CDialog::OnDestroy();
 }
 
+BOOL CCANopenWnd::PreTranslateMessage(MSG* pMsg)
+{
+    /* The main window gives every key typed in its windows to the simulated nodes and to the Transmit window, and
+       Escape disconnects the bus: what is typed in the SDO line must not reach it. The function keys do. */
+    if (pMsg->message >= WM_KEYFIRST && pMsg->message <= WM_KEYLAST && pMsg->message != WM_SYSKEYDOWN &&
+        pMsg->message != WM_SYSKEYUP && pMsg->message != WM_SYSCHAR)
+    {
+        const bool bFunctionKey = pMsg->message != WM_CHAR && pMsg->wParam >= VK_F1 && pMsg->wParam <= VK_F24;
+        const bool bInList = pMsg->hwnd == m_omNodes.GetSafeHwnd() || pMsg->hwnd == m_omEvents.GetSafeHwnd() ||
+                             ::IsChild(m_omNodes.GetSafeHwnd(), pMsg->hwnd) ||
+                             ::IsChild(m_omEvents.GetSafeHwnd(), pMsg->hwnd);
+        if (!bFunctionKey && !bInList && ::IsChild(m_hWnd, pMsg->hwnd))
+        {
+            if (!::IsDialogMessage(m_hWnd, pMsg))
+            {
+                ::TranslateMessage(pMsg);
+                ::DispatchMessage(pMsg);
+            }
+            return TRUE;
+        }
+    }
+    return CDialog::PreTranslateMessage(pMsg);
+}
+
+void CCANopenWnd::OnListSetFocus(NMHDR* pNMHDR, LRESULT* pResult)
+{
+    m_nFocusId = (int)pNMHDR->idFrom;
+    *pResult = 0;
+}
+
+void CCANopenWnd::OnSdoEditSetFocus(UINT nID)
+{
+    m_nFocusId = (int)nID;
+}
+
+void CCANopenWnd::RestoreFocus()
+{
+    CWnd* pControl = GetDlgItem(m_nFocusId);
+    if (pControl != nullptr)
+    {
+        pControl->SetFocus();
+    }
+}
+
+void CCANopenWnd::OnNodesItemChanged(NMHDR* pNMHDR, LRESULT* pResult)
+{
+    /* the node clicked is the one of the SDO line */
+    const NMLISTVIEW* pItem = reinterpret_cast<const NMLISTVIEW*>(pNMHDR);
+    if ((pItem->uChanged & LVIF_STATE) != 0 && (pItem->uNewState & LVIS_SELECTED) != 0 &&
+        (pItem->uOldState & LVIS_SELECTED) == 0 && pItem->iItem >= 0 && pItem->iItem < (int)m_nodeKeys.size())
+    {
+        SetDlgItemInt(IDC_CO_SDO_CHANNEL, m_nodeKeys[pItem->iItem] >> 8, FALSE);
+        SetDlgItemInt(IDC_CO_SDO_NODE, m_nodeKeys[pItem->iItem] & 0xFF, FALSE);
+    }
+    *pResult = 0;
+}
+
+void CCANopenWnd::OnSdoRead()
+{
+    StartSdo(false);
+}
+
+void CCANopenWnd::OnSdoWrite()
+{
+    StartSdo(true);
+}
+
+void CCANopenWnd::StartSdo(bool bWrite)
+{
+    /* the number of the node is decimal, as in the list, or hexadecimal with 0x */
+    const auto readNumber = [this](int nID, uint32_t max, uint32_t& value) -> bool
+    {
+        CString omText;
+        GetDlgItemText(nID, omText);
+        omText.Trim();
+        if (omText.Left(2).CompareNoCase("0x") == 0)
+        {
+            return canopen::parseHex((LPCSTR)omText, max, value);
+        }
+        if (omText.IsEmpty() || omText.GetLength() > 4 || omText.SpanIncluding("0123456789") != omText)
+        {
+            return false;
+        }
+        value = (uint32_t)atoi(omText);
+        return value <= max;
+    };
+    const auto fail = [this](const char* text, int nID)
+    {
+        SetDlgItemText(IDC_CO_SDO_RESULT, text);
+        GetDlgItem(nID)->SetFocus();
+    };
+
+    uint32_t channel = 0;
+    uint32_t node = 0;
+    uint32_t index = 0;
+    uint32_t sub = 0;
+    CString omText;
+    if (!readNumber(IDC_CO_SDO_CHANNEL, 255, channel) || channel == 0)
+    {
+        return fail("Type the number of the channel, from 1.", IDC_CO_SDO_CHANNEL);
+    }
+    if (!readNumber(IDC_CO_SDO_NODE, 127, node) || node == 0)
+    {
+        return fail("Type the number of the node: 1 to 127, or 0x01 to 0x7F.", IDC_CO_SDO_NODE);
+    }
+    GetDlgItemText(IDC_CO_SDO_INDEX, omText);
+    if (!canopen::parseHex((LPCSTR)omText, 0xFFFF, index))
+    {
+        return fail("Type the index in hexadecimal: 0000 to FFFF.", IDC_CO_SDO_INDEX);
+    }
+    GetDlgItemText(IDC_CO_SDO_SUB, omText);
+    if (!canopen::parseHex((LPCSTR)omText, 0xFF, sub))
+    {
+        return fail("Type the sub-index in hexadecimal: 00 to FF.", IDC_CO_SDO_SUB);
+    }
+    m_eSdoType = (canopen::SdoType)max(static_cast<CComboBox*>(GetDlgItem(IDC_CO_SDO_TYPE))->GetCurSel(), 0);
+
+    std::string error;
+    bool bStarted = false;
+    if (bWrite)
+    {
+        std::vector<uint8_t> data;
+        GetDlgItemText(IDC_CO_SDO_VALUE, omText);
+        if (!canopen::parseSdoValue(m_eSdoType, std::string((LPCSTR)omText), data, error))
+        {
+            return fail(error.c_str(), m_eSdoType == canopen::SdoType::Automatic ? IDC_CO_SDO_TYPE : IDC_CO_SDO_VALUE);
+        }
+        bStarted = m_monitor.SdoWrite((uint8_t)channel, (uint8_t)node, (uint16_t)index, (uint8_t)sub, data, error);
+    }
+    else
+    {
+        bStarted = m_monitor.SdoRead((uint8_t)channel, (uint8_t)node, (uint16_t)index, (uint8_t)sub, error);
+    }
+    if (!bStarted)
+    {
+        SetDlgItemText(IDC_CO_SDO_RESULT, error.c_str());
+        return;
+    }
+    m_bSdoPending = true;
+    SetDlgItemText(IDC_CO_SDO_RESULT, bWrite ? "Writing..." : "Reading...");
+}
+
+void CCANopenWnd::ShowSdoResult()
+{
+    if (!m_bSdoPending)
+    {
+        return;
+    }
+    const canopen::SdoClient::Result r = m_monitor.SdoResult();
+    if (r.status == canopen::SdoClient::Status::Busy)
+    {
+        return;
+    }
+    m_bSdoPending = false;
+
+    CString omText;
+    omText.Format("%s node %u (channel %u), 0x%04X:%02X: ", r.write ? "Write to" : "Read from", r.node, r.channel,
+                  r.index, r.sub);
+    CString omMore;
+    switch (r.status)
+    {
+        case canopen::SdoClient::Status::Done:
+            omMore = canopen::formatSdoValue(m_eSdoType, r.data).c_str();
+            omText += omMore;
+            omMore.Format(" - %s, %u byte%s", r.write ? "written" : "read", (unsigned)r.data.size(),
+                          r.data.size() == 1 ? "" : "s");
+            omText += omMore;
+            break;
+        case canopen::SdoClient::Status::Aborted:
+        {
+            const char* reason = Decoder::abortText(r.abortCode);
+            omMore.Format("%s, 0x%08X %s", r.abortedHere ? "wrong answer, stopped by BUSMASTER" : "refused by the node",
+                          r.abortCode, reason != nullptr ? reason : "(code of the manufacturer)");
+            omText += omMore;
+            break;
+        }
+        case canopen::SdoClient::Status::TimedOut:
+            omText += "no answer from the node";
+            break;
+        default:
+            omText += "the frame could not be sent. Is the bus connected?";
+            break;
+    }
+    SetDlgItemText(IDC_CO_SDO_RESULT, omText);
+}
+
 void CCANopenWnd::SetStatus(const CString& omStatus)
 {
     m_omStatus = omStatus;
@@ -216,7 +433,8 @@ void CCANopenWnd::Layout(int cx, int cy)
     const int gap = DialogUnitsX(7);
     const int labelTop = DialogUnitsY(7);
     const int listTop = DialogUnitsY(18);
-    const int listHeight = max(cy - listTop - DialogUnitsY(7), 10);
+    const int sdoHeight = DialogUnitsY(35);     // the SDO line and its result, below the lists
+    const int listHeight = max(cy - listTop - DialogUnitsY(7) - sdoHeight, 10);
     const int width = max(cx - 2 * margin - gap, 20);
     const int nodesWidth = width * 36 / 100;
 
@@ -231,6 +449,32 @@ void CCANopenWnd::Layout(int cx, int cy)
     /* the status line takes the rest of the first row, right aligned */
     const int statusLeft = eventsLeft + labelWidth;
     GetDlgItem(IDC_CO_STATUS)->MoveWindow(statusLeft, labelTop, max(cx - margin - statusLeft, 10), labelHeight);
+
+    /* the SDO line follows the bottom of the window; its value takes the width left */
+    const int sdoTop = max(cy - DialogUnitsY(35), listTop);
+    static const struct { int id; int x; int y; int width; int height; } s_asSdo[] =
+    {
+        { IDC_CO_SDO_CHANNEL_LABEL,   7, 2, 28,  8 }, { IDC_CO_SDO_CHANNEL,  36, 0,  14, 12 },
+        { IDC_CO_SDO_NODE_LABEL,     56, 2, 18,  8 }, { IDC_CO_SDO_NODE,     75, 0,  22, 12 },
+        { IDC_CO_SDO_INDEX_LABEL,   103, 2, 30,  8 }, { IDC_CO_SDO_INDEX,   134, 0,  26, 12 },
+        { IDC_CO_SDO_SUB_LABEL,     166, 2, 24,  8 }, { IDC_CO_SDO_SUB,     191, 0,  18, 12 },
+        { IDC_CO_SDO_TYPE,          215, 0, 58, 120 }, { IDC_CO_SDO_VALUE_LABEL, 279, 2, 20, 8 },
+    };
+    for (const auto& c : s_asSdo)
+    {
+        GetDlgItem(c.id)->MoveWindow(DialogUnitsX(c.x), sdoTop + DialogUnitsY(c.y), DialogUnitsX(c.width),
+                                     DialogUnitsY(c.height));
+    }
+    const int buttonWidth = DialogUnitsX(34);
+    const int writeLeft = cx - margin - buttonWidth;
+    const int readLeft = writeLeft - DialogUnitsX(2) - buttonWidth;
+    const int valueLeft = DialogUnitsX(300);
+    GetDlgItem(IDC_CO_SDO_VALUE)->MoveWindow(valueLeft, sdoTop, max(readLeft - DialogUnitsX(6) - valueLeft, 10),
+                                             DialogUnitsY(12));
+    GetDlgItem(IDC_CO_SDO_READ)->MoveWindow(readLeft, sdoTop - DialogUnitsY(1), buttonWidth, DialogUnitsY(14));
+    GetDlgItem(IDC_CO_SDO_WRITE)->MoveWindow(writeLeft, sdoTop - DialogUnitsY(1), buttonWidth, DialogUnitsY(14));
+    GetDlgItem(IDC_CO_SDO_RESULT)->MoveWindow(margin, sdoTop + DialogUnitsY(18), max(cx - 2 * margin, 10),
+                                              DialogUnitsY(10));
 }
 
 void CCANopenWnd::OnSize(UINT nType, int cx, int cy)
@@ -247,6 +491,7 @@ void CCANopenWnd::OnTimer(UINT_PTR nIDEvent)
     if (nIDEvent == TIMER_ID)
     {
         TakeEvents();
+        ShowSdoResult();
         if (++m_unTick % NODES_EVERY == 0)
         {
             UpdateNodes();
@@ -836,6 +1081,28 @@ void CCANopenWnd::AddTypeItems(CMenu& menu)
     menu.AppendMenu(MF_STRING | (m_unTypes == ALL_TYPES ? MF_GRAYED : 0), CMD_ALL_TYPES, "Show all types");
 }
 
+void CCANopenWnd::AddNmtItems(CMenu& menu, UINT uFirst)
+{
+    for (int i = 0; i < NMT_COMMANDS; i++)
+    {
+        menu.AppendMenu(MF_STRING, uFirst + i, sg_asNmt[i].name);
+    }
+}
+
+void CCANopenWnd::SendNmt(int nCommand, int nChannel, int nNode)
+{
+    const bool bSent = m_monitor.SendNmt((uint8_t)nChannel, sg_asNmt[nCommand].command, (uint8_t)nNode);
+    CString omTo("all nodes");
+    if (nNode != 0)
+    {
+        omTo.Format("node %d", nNode);
+    }
+    CString omText;
+    omText.Format("NMT \"%s\" to %s (channel %d): %s", sg_asNmt[nCommand].name, (LPCSTR)omTo, nChannel,
+                  bSent ? "sent" : "the frame could not be sent. Is the bus connected?");
+    SetDlgItemText(IDC_CO_SDO_RESULT, omText);
+}
+
 void CCANopenWnd::OnContextMenu(CWnd* pWnd, CPoint point)
 {
     const HWND hWnd = pWnd->GetSafeHwnd();
@@ -864,13 +1131,19 @@ void CCANopenWnd::OnContextMenu(CWnd* pWnd, CPoint point)
     CMenu menu;
     CMenu columns;
     CMenu types;
-    if (!menu.CreatePopupMenu() || !columns.CreatePopupMenu() || !types.CreatePopupMenu())
+    CMenu nmtNode;
+    CMenu nmtAll;
+    if (!menu.CreatePopupMenu() || !columns.CreatePopupMenu() || !types.CreatePopupMenu() ||
+        !nmtNode.CreatePopupMenu() || !nmtAll.CreatePopupMenu())
     {
         return;
     }
     AddColumnItems(columns, bEvents);
     AddTypeItems(types);
+    AddNmtItems(nmtNode, CMD_NMT_NODE);
+    AddNmtItems(nmtAll, CMD_NMT_ALL);
     int nNodeKey = -1;
+    int nNmtChannel = 0;
     if (bEvents && bOnHeader)
     {
         /* like the message window: the columns, then the filter */
@@ -920,6 +1193,20 @@ void CCANopenWnd::OnContextMenu(CWnd* pWnd, CPoint point)
         menu.AppendMenu(MF_STRING | (m_nNodeFilter < 0 ? MF_GRAYED : 0), CMD_ALL_NODES,
                         "Show the events of all nodes");
         menu.AppendMenu(MF_SEPARATOR);
+        /* beside the nodes, the channel is the one of the SDO line: a silent node is not in the list */
+        nNmtChannel = nNodeKey >= 0 ? nNodeKey >> 8 : (int)GetDlgItemInt(IDC_CO_SDO_CHANNEL, nullptr, FALSE);
+        if (nNmtChannel >= 1 && nNmtChannel <= 255)
+        {
+            CString omText;
+            if (nNodeKey >= 0)
+            {
+                omText.Format("NMT command to node %d", nNodeKey & 0xFF);
+                menu.AppendMenu(MF_POPUP, (UINT_PTR)nmtNode.Detach(), omText);
+            }
+            omText.Format("NMT command to all nodes of channel %d", nNmtChannel);
+            menu.AppendMenu(MF_POPUP, (UINT_PTR)nmtAll.Detach(), omText);
+            menu.AppendMenu(MF_SEPARATOR);
+        }
         menu.AppendMenu(MF_POPUP, (UINT_PTR)columns.Detach(), "Columns");
     }
 
@@ -937,6 +1224,14 @@ void CCANopenWnd::OnContextMenu(CWnd* pWnd, CPoint point)
     {
         m_unTypes ^= sg_asTypeGroups[uCmd - CMD_TYPE].mask;
         RebuildView();
+    }
+    else if (uCmd >= CMD_NMT_NODE && uCmd < CMD_NMT_NODE + NMT_COMMANDS)
+    {
+        SendNmt((int)(uCmd - CMD_NMT_NODE), nNmtChannel, nNodeKey & 0xFF);
+    }
+    else if (uCmd >= CMD_NMT_ALL && uCmd < CMD_NMT_ALL + NMT_COMMANDS)
+    {
+        SendNmt((int)(uCmd - CMD_NMT_ALL), nNmtChannel, 0);
     }
     else if (uCmd == CMD_ALL_TYPES)
     {
