@@ -77,6 +77,7 @@ The history of the original BUSMASTER up to v3.2.x is in [docs/history](docs/his
   8 bytes. A node that sent back the frame it had received could turn a classic frame into a CAN FD frame. Node DLLs
   already built work without building them again.
 - With several nodes, some of the received frames did not reach all of them.
+- With several J1939 nodes, messages were lost, repeated or mixed with those of another node, above all the sent ones.
 
 **Configuration**
 - The CAN FD mode of a channel is saved in the configuration file (it was not: only the data bit rate was).

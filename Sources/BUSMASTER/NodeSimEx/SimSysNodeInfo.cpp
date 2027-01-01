@@ -222,11 +222,12 @@ int ReadNodeDataBuffer(PSNODEINFO psNodeInfo)
             break;
             case J1939:
             {
+                // BUSMASTER-NG: not shared, every node has a thread of its own that runs this
+                STJ1939_MSG sJ1939Msg;
+                BYTE m_byTempData[MAX_MSG_LEN_J1939] = {0};
+                int nType = 0;
                 while (psNodeInfo->m_ouMsgBufVSE->GetMsgCount() > 0)
                 {
-                    static STJ1939_MSG sJ1939Msg;
-                    static BYTE m_byTempData[MAX_MSG_LEN_J1939] = {0};
-                    static int nType = 0;
                     int nSize = MAX_MSG_LEN_J1939;
                     INT Result = psNodeInfo->m_ouMsgBufVSE->ReadFromBuffer(nType, m_byTempData, nSize);
                     if (Result == ERR_READ_MEMORY_SHORT)
