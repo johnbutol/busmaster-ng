@@ -668,8 +668,8 @@ bool CLink::OpenChannel(unsigned char channel, unsigned long bitRate, unsigned c
             break;
         case BMT_ACK_BAD_DATA_BITRATE:
             sprintf_s(text, "The board cannot make the CAN FD data bit rate %lu bit/s (not below the bit rate; "
-                      "a Teensy, with its 24 MHz clock: 250, 500 kbit/s, 1, 2, 3 or 4 Mbit/s; a Pico 2 W rev C: "
-                      "up to 8 Mbit/s)", dataBitRate);
+                      "250, 500 kbit/s, 1, 2, 4, 5 or 8 Mbit/s, and 3 Mbit/s on a Teensy only; a Teensy needs its "
+                      "firmware 2.2 for 5 and 8 Mbit/s)", dataBitRate);
             break;
         case BMT_ACK_NO_FD:
             sprintf_s(text, "The controller of this channel cannot do CAN FD (on a Teensy: CAN3 only; on a "

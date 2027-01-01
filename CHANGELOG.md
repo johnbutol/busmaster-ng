@@ -16,7 +16,7 @@ The history of the original BUSMASTER up to v3.2.x is in [docs/history](docs/his
   - Classic CAN, standard and extended identifiers, remote frames, any bit rate from 5 kbit/s to 1 Mbit/s the
     controller can make; listen only mode.
   - **CAN FD** (ISO) on the CAN3 channel: in *Hardware Selection* select the channel and click *Advanced* to switch
-    it on and choose the data bit rate (250, 500 kbit/s, 1, 2, 3 or 4 Mbit/s). Frames of up to 64 bytes are
+    it on and choose the data bit rate (250, 500 kbit/s, 1, 2, 3, 4, 5 or 8 Mbit/s). Frames of up to 64 bytes are
     received and sent, with or without bit rate switch (BRS). The firmware
     of the Teensy must be the one of this version (protocol 2).
   - *Advanced* also has a **self test**: the frames of the channel are looped inside the controller and nothing is
@@ -35,6 +35,8 @@ The history of the original BUSMASTER up to v3.2.x is in [docs/history](docs/his
     500 k / 2 M and 500 k / 4 M bit/s, received and acknowledged; their CRC was checked with an oscilloscope.
     In BUSMASTER-NG with the two boards together (three channels, 500 k / 2 M bit/s): a 64 byte frame every 10 ms for
     one minute, 6191 frames sent and all received by the two other channels, no errors; listen only mode.
+    At 500 k / 2 M, 4 M, 5 M and 8 M bit/s on the same bus: 500 frames of 64 bytes from each of the three channels, and
+    6000 from each at 8 M, all received by the two others without bus errors.
 
 - The same driver works with a **Raspberry Pi Pico 2** (three CAN channels) or a
   **Pico** (two channels) loaded with its firmware (*busmaster-can-boards* too) and one 3.3 V CAN

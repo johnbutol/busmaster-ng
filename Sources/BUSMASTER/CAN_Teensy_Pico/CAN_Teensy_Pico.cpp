@@ -652,7 +652,8 @@ static CTeensyIdentify sg_identify;
 // ---------------------------------------------------------------------------------------------
 // Advanced settings of a channel (button Advanced of the hardware selection dialog)
 
-// the Teensy makes up to 4 Mbit/s (not 5 nor 8), the Pico rev C up to 8 Mbit/s (not 3: its 40 MHz clock)
+// the Teensy makes all of them (5 and 8 Mbit/s from its firmware 2.2 on), the Pico rev C all but 3 Mbit/s (its clock
+// is 40 MHz)
 static const unsigned long sg_aulDataBitRates[] = { 250000, 500000, 1000000, 2000000, 3000000, 4000000, 5000000, 8000000 };
 
 class CTeensySettingsDlg : public CDialog
