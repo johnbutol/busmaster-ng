@@ -6,6 +6,12 @@ All user-visible changes of BUSMASTER-NG, newest first. Numbers like #2 are issu
 
 The history of the original BUSMASTER up to v3.2.x is in [docs/history](docs/history) (ETAS, not changed).
 
+## Unreleased
+
+**Start-up**
+- The program no longer hangs on the splash screen with the Simulation driver when another BUSMASTER-NG on the PC (an
+  installed one and a build folder) had registered its own simulation engine.
+
 ## 3.7.6 "Overdrive" - 2026-11-19
 
 Bug fix release: IXXAT interfaces with the VCI V4 driver, IXXAT time stamps, and configurations of three drivers that

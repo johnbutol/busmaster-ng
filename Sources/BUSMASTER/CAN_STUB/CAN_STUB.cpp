@@ -1027,8 +1027,26 @@ static std::wstring omGetOwnFolder()
     return omFolder.substr(0, omFolder.find_last_of(L"\\/") + 1);
 }
 
-/* BUSMASTER-NG: true when the simulation engine is registered in COM and the registered file still exists. */
-static bool bIsBusEmulationRegistered()
+/* BUSMASTER-NG: a path in its full and long form, to compare two paths of the same file. */
+static std::wstring omNormalPath(const std::wstring& omPath)
+{
+    wchar_t acFull[2 * MAX_PATH] = L"";
+    wchar_t acLong[2 * MAX_PATH] = L"";
+    if (0 == GetFullPathNameW(omPath.c_str(), 2 * MAX_PATH, acFull, nullptr))
+    {
+        return omPath;
+    }
+    if (0 == GetLongPathNameW(acFull, acLong, 2 * MAX_PATH))
+    {
+        return acFull;
+    }
+    return acLong;
+}
+
+/* BUSMASTER-NG: true when the simulation engine registered in COM is the BusEmulation.exe next to this DLL. Another
+   one (an installed BUSMASTER-NG and a build folder, each registering its own) may be another build, whose interface
+   does not match: the start-up then hung. */
+static bool bIsOwnBusEmulationRegistered()
 {
     wchar_t acClsid[64] = L"";
     StringFromGUID2(CLSID_SimENG, acClsid, 64);
@@ -1059,15 +1077,22 @@ static bool bIsBusEmulationRegistered()
             omPath = omPath.substr(0, nExe + 4);
         }
     }
-    return INVALID_FILE_ATTRIBUTES != GetFileAttributesW(omPath.c_str());
+    if (INVALID_FILE_ATTRIBUTES == GetFileAttributesW(omPath.c_str()))
+    {
+        return false;
+    }
+    std::wstring omOwn = omNormalPath(omGetOwnFolder() + L"BusEmulation.exe");
+    std::wstring omRegistered = omNormalPath(omPath);
+    return CSTR_EQUAL == CompareStringOrdinal(omOwn.c_str(), -1, omRegistered.c_str(), -1, TRUE);
 }
 
 /* BUSMASTER-NG: the zip package has no setup, so nothing registers the simulation engine BusEmulation.exe (the
    installer of the original BUSMASTER did). Register the one next to this DLL for the current user, which needs no
-   administrator rights, when it is not registered or the registered file no longer exists (folder moved or deleted). */
+   administrator rights, when it is not the one registered: none registered, the registered file gone (folder moved
+   or deleted), or the one of another BUSMASTER-NG (installed or build folder). */
 static void vEnsureBusEmulationRegistered()
 {
-    if (bIsBusEmulationRegistered())
+    if (bIsOwnBusEmulationRegistered())
     {
         return;
     }
