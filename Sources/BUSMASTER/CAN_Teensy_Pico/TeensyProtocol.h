@@ -39,6 +39,10 @@
  *               not answered: the frame comes back as FRAME with BMT_FRAME_TX once it is on the
  *               bus; a frame that cannot be queued is counted in STATUS (txDropped)
  *   GET_STATUS  channel u8                            answered by STATUS
+ *   IDENTIFY    channel u8                            answered by ACK
+ *               blinks the LED of the channel for 3 seconds, to find it among several boards; the port
+ *               can be closed meanwhile and the channels are not touched. Only for a channel with
+ *               BMT_CAP_IDENTIFY: an older firmware does not answer
  *
  * Teensy -> host
  *   INFO        protocol u8, firmware major u8, minor u8, channel count u8 (1..BMT_MAX_CHANNELS),
@@ -79,6 +83,7 @@
 #define BMT_CMD_CLOSE           0x03
 #define BMT_CMD_TX              0x04
 #define BMT_CMD_GET_STATUS      0x05
+#define BMT_CMD_IDENTIFY        0x06
 
 /* Teensy -> host */
 #define BMT_MSG_INFO            0x81
@@ -107,6 +112,11 @@
 #define BMT_CAP_CANFD           0x01    /* the controller can do CAN FD */
 #define BMT_CAP_NO_LISTEN_ONLY  0x02    /* no listen only mode: OPEN with it is refused */
 #define BMT_CAP_NO_ERROR_COUNTERS 0x04  /* TEC, REC and the bus state of STATUS are not real */
+#define BMT_CAP_IDENTIFY        0x08    /* IDENTIFY blinks a LED */
+
+/* IDENTIFY: how the LED blinks, in ms (slower and longer than the flicker of the traffic) */
+#define BMT_IDENTIFY_MS         3000
+#define BMT_IDENTIFY_HALF_MS    200
 
 /* ACK: result */
 #define BMT_ACK_OK              0

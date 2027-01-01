@@ -118,6 +118,9 @@ private:
 	 SCONTROLLER_DETAILS  m_asDummyControllerDetails[CHANNEL_ALLOWED];
     // Image for CListCtrl
     CImageList m_omImageList;
+    // BUSMASTER-NG: button Blink, nullptr when the driver has none; the interface whose details are shown, or -1
+    IIdentifyHardware* m_pIdentify;
+    int m_nDetailsIndex;
     // Selected Item index
     int m_nSelectedItem;
     // Pointer to Selected List
@@ -167,6 +170,10 @@ public:
 	CString m_omStrEditBTR1;
 	BOOL m_bDialogCancel;
 	IChangeRegisters* m_pAdvChnlConfig;
+	// BUSMASTER-NG: shows the button Blink, for the interface whose details are shown; call it before DoModal
+	void vSetIdentify(IIdentifyHardware* pIdentify);
+	afx_msg void OnBnClickedButtonBlink();
+	afx_msg void OnNMSetfocusHwLists(NMHDR* pNMHDR, LRESULT* pResult);
 	afx_msg void OnEnKillfocusCanEditBaudRate();
 	afx_msg void OnCbnSelendokCanBaudRate();
 	void OnKillFocusOfEditBox(CEdit* , CString, bool );

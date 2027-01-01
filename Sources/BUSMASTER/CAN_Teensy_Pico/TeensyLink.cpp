@@ -702,6 +702,13 @@ bool CLink::CloseChannel(unsigned char channel)
     return Send(BMT_CMD_CLOSE, &channel, 1) && WaitAck(BMT_CMD_CLOSE, channel, result) && result == BMT_ACK_OK;
 }
 
+bool CLink::Identify(unsigned char channel)
+{
+    ResetEvent(m_ackEvent);
+    unsigned char result = 0;
+    return Send(BMT_CMD_IDENTIFY, &channel, 1) && WaitAck(BMT_CMD_IDENTIFY, channel, result) && result == BMT_ACK_OK;
+}
+
 bool CLink::Transmit(unsigned char channel, unsigned long id, unsigned char flags,
                      unsigned char length, const unsigned char* data)
 {

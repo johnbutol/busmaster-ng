@@ -16,6 +16,15 @@
 
 #include"../../Kernel/BusmasterDriverInterface/Include/BaseDIL_CAN.h"
 
+/* BUSMASTER-NG: given by a driver whose interfaces can show themselves, for the button Blink of the hardware
+   selection dialog (apart from IChangeRegisters, which DLLs already built may implement). */
+class IIdentifyHardware
+{
+public:
+	virtual bool bCanIdentify(const INTERFACE_HW& sHardware) = 0;
+	virtual void vIdentify(const INTERFACE_HW& sHardware) = 0;
+};
+
 class IChangeRegisters
 {
 public:

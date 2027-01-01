@@ -110,6 +110,7 @@ struct SInterface
     SBoard* m_board;
     int m_boardChannel;
     bool m_canFd;                   // the controller can do CAN FD
+    bool m_canIdentify;             // the firmware can blink a LED for it
     std::string m_description;      // also saved in the configuration to find the interface again
     std::string m_details;
 };
@@ -494,6 +495,7 @@ static void vScanBoards(std::string& problems)
             sInterface.m_board = &board;
             sInterface.m_boardChannel = nChannel;
             sInterface.m_canFd = (board.m_info.capabilities[nChannel] & BMT_CAP_CANFD) != 0;
+            sInterface.m_canIdentify = (board.m_info.capabilities[nChannel] & BMT_CAP_IDENTIFY) != 0;
             sprintf_s(acText, "%s %lu - %s", board.m_info.board.c_str(), board.m_info.serial,
                       board.m_info.channelName[nChannel].c_str());
             sInterface.m_description = acText;
@@ -592,6 +594,62 @@ static bool bStartBoards()
 }
 
 // ---------------------------------------------------------------------------------------------
+// Button Blink of the hardware selection dialog and of the advanced settings
+
+/** The interface with this description, nullptr when there is none. */
+static SInterface* pFindByDescription(const std::string& description)
+{
+    for (size_t i = 0; i < sg_interfaces.size(); i++)
+    {
+        if (sg_interfaces[i].m_description == description)
+        {
+            return &sg_interfaces[i];
+        }
+    }
+    return nullptr;
+}
+
+/** Blinks the LED of a channel for 3 seconds. The board goes on alone once the port is closed again, so the next
+    channel can be asked at once; its simulated nodes, if any, are not stopped. */
+static void vBlink(const std::string& description)
+{
+    SInterface* pInterface = pFindByDescription(description);
+    if (pInterface == nullptr || !pInterface->m_canIdentify)
+    {
+        return;
+    }
+    SBoard& board = *pInterface->m_board;
+    std::string error;
+    bool bDone = false;
+    if (board.m_link.Open(board.m_port, error))
+    {
+        bDone = board.m_link.Identify((unsigned char)pInterface->m_boardChannel);
+        error = "The board on " + board.m_port + " does not answer";
+        board.m_link.Close();
+    }
+    if (!bDone)
+    {
+        ::MessageBox(::GetActiveWindow(), error.c_str(), MESSAGE_TITLE, MB_OK | MB_ICONWARNING);
+    }
+}
+
+class CTeensyIdentify : public IIdentifyHardware
+{
+public:
+    bool bCanIdentify(const INTERFACE_HW& sHardware)
+    {
+        const SInterface* pInterface = pFindByDescription(sHardware.m_acDescription);
+        return pInterface != nullptr && pInterface->m_canIdentify;
+    }
+    void vIdentify(const INTERFACE_HW& sHardware)
+    {
+        vBlink(sHardware.m_acDescription);
+    }
+};
+
+static CTeensyIdentify sg_identify;
+
+// ---------------------------------------------------------------------------------------------
 // Advanced settings of a channel (button Advanced of the hardware selection dialog)
 
 // the Teensy makes up to 4 Mbit/s (not 5 nor 8), the Pico rev C up to 8 Mbit/s (not 3: its 40 MHz clock)
@@ -601,13 +659,15 @@ class CTeensySettingsDlg : public CDialog
 {
 public:
     CString m_omInterface;
+    std::string m_description;      // of the interface, for the button Blink
+    bool m_bCanIdentify;
     bool m_bCanFdPossible;
     BOOL m_bCanFd;
     unsigned long m_ulDataBitRate;
     BOOL m_bSelfTest;
 
     explicit CTeensySettingsDlg(CWnd* pParent)
-        : CDialog(IDD_TEENSY_SETTINGS, pParent), m_bCanFdPossible(false), m_bCanFd(FALSE),
+        : CDialog(IDD_TEENSY_SETTINGS, pParent), m_bCanIdentify(false), m_bCanFdPossible(false), m_bCanFd(FALSE),
           m_ulDataBitRate(2000000), m_bSelfTest(FALSE)
     {
     }
@@ -641,6 +701,7 @@ protected:
         }
         CheckDlgButton(IDC_TEENSY_CANFD, (m_bCanFd && m_bCanFdPossible) ? BST_CHECKED : BST_UNCHECKED);
         CheckDlgButton(IDC_TEENSY_SELF_TEST, m_bSelfTest ? BST_CHECKED : BST_UNCHECKED);
+        GetDlgItem(IDC_TEENSY_BLINK)->EnableWindow(m_bCanIdentify);
         GetDlgItem(IDC_TEENSY_CANFD)->EnableWindow(m_bCanFdPossible);
         if (!m_bCanFdPossible)
         {
@@ -670,6 +731,12 @@ protected:
         CDialog::OnOK();
     }
 
+    afx_msg void OnBlinkClicked()
+    {
+        CWaitCursor wait;
+        vBlink(m_description);
+    }
+
     afx_msg void OnCanFdClicked()
     {
         vEnableDataRate();
@@ -687,6 +754,7 @@ protected:
 
 BEGIN_MESSAGE_MAP(CTeensySettingsDlg, CDialog)
     ON_BN_CLICKED(IDC_TEENSY_CANFD, &CTeensySettingsDlg::OnCanFdClicked)
+    ON_BN_CLICKED(IDC_TEENSY_BLINK, &CTeensySettingsDlg::OnBlinkClicked)
 END_MESSAGE_MAP()
 
 /** The hardware selection dialog asks this for the bit rates and the advanced settings. */
@@ -703,17 +771,12 @@ public:
         SCONTROLLER_DETAILS& sDetails = pControllerDetails[nSelected];
 
         // the dialog put the description of the interface of this channel here
-        bool bCanFd = false;
-        for (size_t i = 0; i < sg_interfaces.size(); i++)
-        {
-            if (sg_interfaces[i].m_description == sDetails.m_omHardwareDesc)
-            {
-                bCanFd = sg_interfaces[i].m_canFd;
-                break;
-            }
-        }
+        const SInterface* pInterface = pFindByDescription(sDetails.m_omHardwareDesc);
+        const bool bCanFd = pInterface != nullptr && pInterface->m_canFd;
         CTeensySettingsDlg dialog(CWnd::GetActiveWindow());
         dialog.m_omInterface.Format("Channel %u: %s", nSelected + 1, sDetails.m_omHardwareDesc.c_str());
+        dialog.m_description = sDetails.m_omHardwareDesc;
+        dialog.m_bCanIdentify = pInterface != nullptr && pInterface->m_canIdentify;
         dialog.m_bCanFdPossible = bCanFd;
         dialog.m_bCanFd = sDetails.m_bcanFDEnabled && bCanFd;
         dialog.m_ulDataBitRate = sDetails.m_unDataBitRate;
@@ -1066,6 +1129,7 @@ HRESULT CDIL_CAN_Teensy_Pico::CAN_ListHwInterfaces(INTERFACE_HW_LIST& asSelHwInt
         objMainWnd.Attach(sg_hOwnerWnd);
         CHardwareListingCAN HwList(asAvailable, nAvailable, anSelected, CAN, CHANNEL_ALLOWED, &objMainWnd,
                                    InitData, &sg_settings);
+        HwList.vSetIdentify(&sg_identify);
         const INT_PTR nResult = HwList.DoModal();
         objMainWnd.Detach();
         if (nResult != IDOK)

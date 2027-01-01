@@ -7,3 +7,4 @@
 #define IDC_TEENSY_DATA_RATE            28804
 #define IDC_TEENSY_SELF_TEST            28805
 #define IDC_TEENSY_NOTE                 28806
+#define IDC_TEENSY_BLINK                28807

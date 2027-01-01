@@ -48,6 +48,10 @@ The history of the original BUSMASTER up to v3.2.x is in [docs/history](docs/his
     800 kbit/s (1 Mbit/s failed on that wiring). From 500 kbit/s a few bus errors, recovered.
     **Not tested with transceivers on a real bus.**
     The driver was checked again with the Teensy (200 frames between its two channels).
+- Button *Blink* in the *Hardware Selection* dialog and in the *Advanced* settings of the Teensy / Pico driver: the LED
+  of the selected channel blinks for 3 seconds, to find it when several boards are plugged in (a Teensy has one LED for
+  both channels). The boards need the firmware of *busmaster-can-boards* with this command; with an older one the button
+  is greyed. The other drivers do not show the button.
 
 **Start-up**
 - The program no longer hangs on the splash screen with the Simulation driver when another BUSMASTER-NG on the PC (an

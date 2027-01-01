@@ -166,6 +166,8 @@ public:
     bool OpenChannel(unsigned char channel, unsigned long bitRate, unsigned char mode, unsigned long dataBitRate,
                      std::string& error);
     bool CloseChannel(unsigned char channel);
+    /** Blinks the LED of a channel for 3 seconds, also after Close (only with BMT_CAP_IDENTIFY). */
+    bool Identify(unsigned char channel);
     /** flags: BMT_FRAME_EXTENDED, _REMOTE, _FD, _BRS; length: data bytes (the DLC of a remote frame). */
     bool Transmit(unsigned char channel, unsigned long id, unsigned char flags,
                   unsigned char length, const unsigned char* data);
