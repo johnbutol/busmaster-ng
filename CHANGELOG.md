@@ -72,6 +72,12 @@ The history of the original BUSMASTER up to v3.2.x is in [docs/history](docs/his
   with an identifier that never was on the bus (such as `0x80F001 x 0`), which a replay of all the frames could send. The
   replay skips the errors, also most of those in the logs of the versions before.
 
+**Node simulation**
+- CAN FD frames sent by a node are sent as CAN FD frames, with up to 64 bytes; they were cut to classic frames of
+  8 bytes. A node that sent back the frame it had received could turn a classic frame into a CAN FD frame. Node DLLs
+  already built work without building them again.
+- With several nodes, some of the received frames did not reach all of them.
+
 **Configuration**
 - The CAN FD mode of a channel is saved in the configuration file (it was not: only the data bit rate was).
 - Configurations saved with the Teensy driver under its first name (*Teensy 4.0*) open with it.

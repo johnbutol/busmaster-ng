@@ -162,12 +162,6 @@ void vProcessCurrErrorEntry(const SERROR_INFO& sErrInfo, DWORD dwClientId)
         }
     }
 }
-PSTCAN_TIME_MSG sCanTimeData=nullptr;
-STCANDATA sCanData;//=nullptr;
-
-PSTLIN_TIME_MSG sLinTimeData=nullptr;
-STLINDATA sLinData;
-
 int ReadNodeDataBuffer(PSNODEINFO psNodeInfo)
 {
     ASSERT(psNodeInfo != nullptr);
@@ -178,6 +172,10 @@ int ReadNodeDataBuffer(PSNODEINFO psNodeInfo)
         {
             case CAN:
             {
+                // BUSMASTER-NG: not shared, every node has a thread of its own that runs this
+                STCANDATA sCanData;
+                STCAN_TIME_MSG sCanTimeMsg;
+                PSTCAN_TIME_MSG sCanTimeData = &sCanTimeMsg;
                 while (psNodeInfo->m_ouCanBufFSE->GetMsgCount() > 0)
                 {
                     sCanData.m_ucDataType = RX_FLAG;
@@ -196,10 +194,6 @@ int ReadNodeDataBuffer(PSNODEINFO psNodeInfo)
                         // Give the msg to NodeSimx for simulation
                         if (sCanData.m_ucDataType == RX_FLAG)
                         {
-                            if ( sCanTimeData == nullptr )
-                            {
-                                sCanTimeData = new STCAN_TIME_MSG;
-                            }
                             sCanTimeData->m_ucChannel    = sCanData.m_uDataInfo.m_sCANMsg.m_ucChannel;
                             memcpy(sCanTimeData->m_ucData, sCanData.m_uDataInfo.m_sCANMsg.m_ucData, sizeof(sCanTimeData->m_ucData));
                             sCanTimeData->m_bCANFD =  sCanData.m_uDataInfo.m_sCANMsg.m_bCANFD ;
@@ -259,6 +253,10 @@ int ReadNodeDataBuffer(PSNODEINFO psNodeInfo)
             break;
             case LIN:
             {
+                // BUSMASTER-NG: not shared, every node has a thread of its own that runs this
+                STLINDATA sLinData;
+                STLIN_TIME_MSG sLinTimeMsg;
+                PSTLIN_TIME_MSG sLinTimeData = &sLinTimeMsg;
                 while (psNodeInfo->m_ouLinBufSE->GetMsgCount() > 0)
                 {
                     sLinData.m_ucDataType = RX_FLAG;
@@ -277,10 +275,6 @@ int ReadNodeDataBuffer(PSNODEINFO psNodeInfo)
                         if ( sLinData.m_eLinMsgType == LIN_MSG && sLinData.m_ucDataType == RX_FLAG )
                         {
                             // Give the msg to NodeSimx for simulation
-                            if ( sLinTimeData == nullptr )
-                            {
-                                sLinTimeData = new STLIN_TIME_MSG;
-                            }
                             sLinTimeData->m_ucChannel    = sLinData.m_uDataInfo.m_sLINMsg.m_ucChannel;
                             memcpy(sLinTimeData->m_ucData, sLinData.m_uDataInfo.m_sLINMsg.m_ucData, sizeof(sLinTimeData->m_ucData));
 
@@ -313,11 +307,6 @@ int ReadNodeDataBuffer(PSNODEINFO psNodeInfo)
             }
             break;
         }
-    }
-    if (nullptr != sCanTimeData)
-    {
-        //delete sCanTimeData;
-        //sCanTimeData = nullptr;
     }
     return 0;
 }
