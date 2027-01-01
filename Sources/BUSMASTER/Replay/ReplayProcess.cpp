@@ -754,6 +754,10 @@ UINT CReplayProcess::sunNIReplayThreadFunc( LPVOID pParam )
             while(getline(pReplayDetails->omInReplayFile , strLine))
             {
                 CUtilFunctions::Trim(strLine,' ');
+                if(bIsErrorLine(strLine))
+                {
+                    strLine.clear();    // BUSMASTER-NG: errors are not replayed
+                }
                 if(strLine.find(END_SESSION) != std::string::npos)
                 {
                     bDetectSession = true ;
@@ -1090,6 +1094,10 @@ CString CReplayProcess::omStrGetMsgFromLog(DWORD dwLineNo,STCANDATA& sCanMsg,boo
             {
                 getline(omInReplayFile,strLine);
                 CUtilFunctions::Trim(strLine,' ');
+                if(bIsErrorLine(strLine))
+                {
+                    strLine.clear();    // BUSMASTER-NG: errors are not replayed
+                }
                 if(strLine.find(START_COMMENT) != std::string::npos)
                 {
                     bIsComment = true;
@@ -1161,6 +1169,10 @@ CString CReplayProcess::omStrGetMsgFromLog(DWORD dwLineNo,STCANDATA& sCanMsg,boo
                 dwDepth = omInReplayFile.tellg();
                 getline(omInReplayFile,strLine);
                 CUtilFunctions::Trim(strLine,' ');
+                if(bIsErrorLine(strLine))
+                {
+                    strLine.clear();    // BUSMASTER-NG: errors are not replayed
+                }
                 if(strLine.find(START_COMMENT) != std::string::npos)
                 {
                     bIsComment = true;

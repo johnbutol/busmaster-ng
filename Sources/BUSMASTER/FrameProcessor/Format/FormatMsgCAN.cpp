@@ -106,6 +106,53 @@ void CFormatMsgCAN::vFormatDataAndId(BYTE bExprnFlag,
     }
 }
 
+/* BUSMASTER-NG: text of an error for the log file, the same as in the message window */
+static const char* pcErrorText(const SERROR_INFO& sErrInfo)
+{
+    switch (sErrInfo.m_ucErrType)
+    {
+        case ERROR_BUS:
+            break;
+        case ERROR_WARNING_LIMIT_REACHED:
+            return "Warning limit reached";
+        case ERROR_DEVICE_BUFF_OVERFLOW:
+            return "Controller Buffer Overflow";
+        case ERROR_DRIVER_BUFF_OVERFLOW:
+            return "Driver Buffer Overflow";
+        default:
+            return "Unknown Error";
+    }
+    switch (sErrInfo.m_ucReg_ErrCap)
+    {
+        case BIT_ERROR_RX:
+            return "Bus Error - Bit Error(Rx)";
+        case CRC_ERROR_RX:
+            return "Bus Error - CRC Error(Rx)";
+        case FORM_ERROR_RX:
+            return "Bus Error - Form Error(Rx)";
+        case STUFF_ERROR_RX:
+            return "Error Frame - Stuff error(Rx)";
+        case ACK_ERROR_RX:
+            return "Bus Error - Ack Error(Rx)";
+        case BIT_ERROR_TX:
+            return "Bus Error - Bit Error(Tx)";
+        case CRC_ERROR_TX:
+            return "Bus Error - CRC Error(Tx)";
+        case FORM_ERROR_TX:
+            return "Bus Error - Form Error(Tx)";
+        case STUFF_ERROR_TX:
+            return "Bus Error - Stuff Error(Tx)";
+        case ACK_ERROR_TX:
+            return "Bus Error - Ack Error(Tx)";
+        case OTHER_ERROR_RX:
+            return "Bus Error - Other Error(Rx)";
+        case OTHER_ERROR_TX:
+            return "Bus Error - Other Error(Tx)";
+        default:
+            return "Bus Error";
+    }
+}
+
 void CFormatMsgCAN::vFormatCANDataMsg(STCANDATA* pMsgCAN,
                                       SFORMATTEDDATA_CAN* CurrDataCAN,
                                       BYTE bExprnFlag_Log)
@@ -124,12 +171,27 @@ void CFormatMsgCAN::vFormatCANDataMsg(STCANDATA* pMsgCAN,
     }
     else
     {
-        std::string strErrMsg;
+        // BUSMASTER-NG: an error is not a frame: it has a line of its own in the log
+        const SERROR_INFO& sErrInfo = pMsgCAN->m_uDataInfo.m_sErrInfo;
         ERROR_STATE eErrType;
-        vFormatErrMsg(pMsgCAN->m_uDataInfo.m_sErrInfo, eErrType);
+        vFormatErrMsg(sErrInfo, eErrType);
         CurrDataCAN->m_eEventType = eErrType;
-        ASSERT(false);
+        CurrDataCAN->m_eChannel = sErrInfo.m_ucChannel;
+        CurrDataCAN->m_dwMsgID = pMsgCAN->m_uDataInfo.m_sCANMsg.m_unMsgID;
+        CurrDataCAN->m_u64TimeStamp = pMsgCAN->m_lTickCount.QuadPart;
+        CurrDataCAN->m_byDataLength = 0;
+        strcpy_s(CurrDataCAN->m_acMsgDir, LENGTH_STR_DIRECTION_CAN, "ERR");
+        sprintf_s(CurrDataCAN->m_acChannel, LENGTH_STR_CHANNEL_CAN, "%d", (int)sErrInfo.m_ucChannel);
+        sprintf_s(CurrDataCAN->m_acMsgDesc, LENGTH_STR_DESCRIPTION_CAN, "%s, TEC %d, REC %d", pcErrorText(sErrInfo),
+                  (int)sErrInfo.m_ucTxErrCount, (int)sErrInfo.m_ucRxErrCount);
+        // relative time: the next frame counts from the frame before, the replay skips the errors
+        const UINT64 qwRelBaseTime = m_qwRelBaseTime;
+        vFormatTime(bExprnFlag_Log, CurrDataCAN);
+        m_qwRelBaseTime = qwRelBaseTime;
+        return;
     }
+    CurrDataCAN->m_acMsgDir[1] = L'x';
+    CurrDataCAN->m_acMsgDir[2] = L'\0';
 
     CurrDataCAN->m_eChannel = pMsgCAN->m_uDataInfo.m_sCANMsg.m_ucChannel;
     if ((CurrDataCAN->m_eChannel >= CHANNEL_CAN_MIN) && (CurrDataCAN->m_eChannel <= CHANNEL_CAN_MAX ))
@@ -148,10 +210,25 @@ void CFormatMsgCAN::vFormatCANDataMsg(STCANDATA* pMsgCAN,
         CurrDataCAN->m_acType[0] = L's';
     }
 
-    if (pMsgCAN->m_uDataInfo.m_sCANMsg.m_ucRTR != 0)
+    if (pMsgCAN->m_uDataInfo.m_sCANMsg.m_bCANFD)    // there are no remote frames in CAN FD
+    {
+        // BUSMASTER-NG: same text as in the message window, read again by the replay
+        CurrDataCAN->m_byMsgType = TYPE_MSG_CAN_NON_RTR;
+        strcpy_s(&CurrDataCAN->m_acType[1], LENGTH_STR_TYPE_CAN - 1, "-fd");
+        if (pMsgCAN->m_uDataInfo.m_sCANMsg.m_bBRS)
+        {
+            strcat_s(CurrDataCAN->m_acType, LENGTH_STR_TYPE_CAN, "-brs");
+        }
+        if (pMsgCAN->m_uDataInfo.m_sCANMsg.m_bESI)
+        {
+            strcat_s(CurrDataCAN->m_acType, LENGTH_STR_TYPE_CAN, "-esi");
+        }
+    }
+    else if (pMsgCAN->m_uDataInfo.m_sCANMsg.m_ucRTR != 0)
     {
         CurrDataCAN->m_byMsgType = TYPE_MSG_CAN_RTR;
         CurrDataCAN->m_acType[1] = L'r';
+        CurrDataCAN->m_acType[2] = L'\0';
     }
     else
     {

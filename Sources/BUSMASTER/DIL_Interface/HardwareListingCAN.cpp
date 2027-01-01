@@ -181,6 +181,8 @@ CHardwareListingCAN::CHardwareListingCAN( INTERFACE_HW* psIntrHw,
                                     int nSize, int* pnSelList, ETYPE_BUS eBusType, int nMaxChannels, CWnd* pParent /*=nullptr*/, PSCONTROLLER_DETAILS InitData, IChangeRegisters* pAdvancedSetting)
     : CDialog(CHardwareListingCAN::IDD, pParent),
       m_nSize( nSize ),
+      m_pIdentify( nullptr ),
+      m_nDetailsIndex( -1 ),
       m_nSelectedItem( -1)
 	  , m_omStrEditBaudRate(_T(""))	  
 {
@@ -211,6 +213,8 @@ CHardwareListingCAN::CHardwareListingCAN( INTERFACE_HW* psIntrHw,
 *******************************************************************************/
 CHardwareListingCAN::CHardwareListingCAN()
     : CDialog(CHardwareListingCAN::IDD, nullptr)
+	, m_pIdentify(nullptr)
+	, m_nDetailsIndex(-1)
 	, m_omStrEditBaudRate(_T(""))
 	
 {
@@ -262,6 +266,9 @@ BEGIN_MESSAGE_MAP(CHardwareListingCAN, CDialog)
 	ON_CBN_KILLFOCUS(IDC_CAN_EDIT_BAUD_RATE, CHardwareListingCAN::OnEnKillfocusCanEditBaudRate)
 	ON_CBN_SELENDOK(IDC_CAN_EDIT_BAUD_RATE, CHardwareListingCAN::OnCbnSelendokCanBaudRate)	
 	ON_BN_CLICKED(IDC_BUTTON_ADVANCE, CHardwareListingCAN::OnBnClickedButtonAdvance)
+	ON_BN_CLICKED(IDC_BUT_BLINK, CHardwareListingCAN::OnBnClickedButtonBlink)
+	ON_NOTIFY(NM_SETFOCUS, IDC_LSTC_HW_LIST, CHardwareListingCAN::OnNMSetfocusHwLists)
+	ON_NOTIFY(NM_SETFOCUS, IDC_LSTC_SELECTED_HW_LIST, CHardwareListingCAN::OnNMSetfocusHwLists)
 	ON_NOTIFY(NM_DBLCLK, IDC_LSTC_HW_LIST, CHardwareListingCAN::OnNMDblclkLstcHwList)
 	ON_NOTIFY(NM_DBLCLK, IDC_LSTC_SELECTED_HW_LIST, CHardwareListingCAN::OnNMDblclkLstcSelectedHwList)
 	
@@ -456,6 +463,12 @@ BOOL CHardwareListingCAN::OnInitDialog()
         m_omEditBaudRate.SubclassWindow(hBaudRateEdit);
     }
 
+    CWnd* pBlink = GetDlgItem(IDC_BUT_BLINK);
+    if (nullptr != m_pIdentify && nullptr != pBlink)
+    {
+        pBlink->ShowWindow(SW_SHOW);
+    }
+
     // Update Hardware List with network details
     vSetHardwareList(m_psHwInterface, m_nSize);
 
@@ -559,6 +572,12 @@ void CHardwareListingCAN::vUpdateHwDetails(int nIndex)
         m_omDriverID.SetWindowText(omStr);
         //Firmware
         m_omFirmware.SetWindowText(m_psHwInterface[nIndex].m_acDeviceName.c_str());
+        m_nDetailsIndex = nIndex;
+        CWnd* pBlink = GetDlgItem(IDC_BUT_BLINK);
+        if (nullptr != m_pIdentify && nullptr != pBlink)
+        {
+            pBlink->EnableWindow(nIndex >= 0 && m_pIdentify->bCanIdentify(m_psHwInterface[nIndex]));
+        }
         //Description
        
 
@@ -1288,6 +1307,34 @@ void CHardwareListingCAN::vFillControllerConfigDetails()
 	GetDlgItem(IDC_EDIT_HS_CLOCK)->SetWindowText(m_pControllerDetails[nIndex].m_omStrClock.c_str());
 	UpdateData(TRUE);
 }
+/* BUSMASTER-NG: makes the interface whose details are shown blink, to find it among several ones. */
+void CHardwareListingCAN::vSetIdentify(IIdentifyHardware* pIdentify)
+{
+	m_pIdentify = pIdentify;
+}
+
+/* BUSMASTER-NG: the other list reached with the keyboard: its selected row does not change, but the details and the
+   button Blink have to be those of this row. */
+void CHardwareListingCAN::OnNMSetfocusHwLists(NMHDR* pNMHDR, LRESULT* pResult)
+{
+	CListCtrl& omList = (pNMHDR->idFrom == IDC_LSTC_HW_LIST) ? m_omHardwareList : m_omSelectedHwList;
+	const int nItem = omList.GetNextItem(-1, LVNI_SELECTED);
+	if (nullptr != m_pIdentify && nItem >= 0)
+	{
+		vUpdateHwDetails((int)omList.GetItemData(nItem));
+	}
+	*pResult = 0;
+}
+
+void CHardwareListingCAN::OnBnClickedButtonBlink()
+{
+	if (nullptr != m_pIdentify && m_nDetailsIndex >= 0 && m_nDetailsIndex < m_nSize)
+	{
+		CWaitCursor omWait;
+		m_pIdentify->vIdentify(m_psHwInterface[m_nDetailsIndex]);
+	}
+}
+
 void CHardwareListingCAN::OnBnClickedButtonAdvance()
 {
 	if (m_pControllerDetails == nullptr)
@@ -1539,6 +1586,7 @@ void CHardwareListingCAN::InitializeControllerDetails(int nItem)
 	m_pControllerDetails[nItem].m_bLowSpeed = FALSE;
 	m_pControllerDetails[nItem].m_unBTL_Cycles = 10;
 	m_pControllerDetails[nItem].m_bcanFDEnabled                 = FALSE;
+	m_pControllerDetails[nItem].m_bDebug                        = FALSE;
 	m_pControllerDetails[nItem].m_unDataBitRate                  = 2000000;
 	m_pControllerDetails[nItem].m_unDataSamplePoint              = 70;
 	m_pControllerDetails[nItem].m_unDataBTL_Cycles               = 10;

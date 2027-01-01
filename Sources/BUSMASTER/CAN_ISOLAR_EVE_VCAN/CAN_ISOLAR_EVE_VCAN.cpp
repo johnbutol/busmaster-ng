@@ -796,6 +796,8 @@ HRESULT CDIL_ISOLAR_EVE_VCAN::CAN_SendMsg(DWORD /* dwClientID */, const STCAN_MS
     STCAN_MSG sCanTxMsg1;
 
     sCanTxMsg1.m_bCANFD     = sCanTxMsg.m_bCANFD;
+    sCanTxMsg1.m_bBRS       = sCanTxMsg.m_bBRS;
+    sCanTxMsg1.m_bESI       = sCanTxMsg.m_bESI;
     sCanTxMsg1.m_ucChannel  = sCanTxMsg.m_ucChannel;
     memcpy(sCanTxMsg1.m_ucData, sCanTxMsg.m_ucData,64);
     sCanTxMsg1.m_ucDataLen  = sCanTxMsg.m_ucDataLen;

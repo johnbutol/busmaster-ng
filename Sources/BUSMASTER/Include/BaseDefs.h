@@ -150,13 +150,13 @@ const BYTE TYPE_MSG_LIN_FD          = 0x4;
 
 #define LENGTH_STR_TIMESTAMP_CAN        16
 #define LENGTH_STR_FREQUENCY_CAN        16
-#define LENGTH_STR_DATA_CAN             256
+#define LENGTH_STR_DATA_CAN             260 // BUSMASTER-NG: 64 bytes in decimal are 256 characters
 #define LENGTH_STR_ID_CAN               16
 #define LENGTH_STR_DESCRIPTION_CAN      256
 #define LENGTH_STR_DLC_CAN              3
 #define LENGTH_STR_CHANNEL_CAN          4
 #define LENGTH_STR_DIRECTION_CAN        4
-#define LENGTH_STR_TYPE_CAN             8
+#define LENGTH_STR_TYPE_CAN             16  // BUSMASTER-NG: room for "x-fd-brs-esi"
 
 #define LENGTH_STR_TIMESTAMP_LIN        16
 #define LENGTH_STR_DATA_LIN             256

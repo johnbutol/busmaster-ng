@@ -71,6 +71,9 @@ The release notes, change log and read-me of the original BUSMASTER up to v3.2.x
 - An **installer** again (the original had one up to 3.2.2), next to two portable zips, and a clear message instead
   of "msvcr120.dll is missing" when the Visual C++ 2013 runtime is not installed.
 - The release packages are built on **GitHub Actions** from the tagged sources, the **IXXAT VCI** driver included.
+- A driver for a **Teensy 4.0** used as a two-channel CAN interface; its firmware is in a
+  project of its own, *busmaster-can-boards*. The same driver works with a
+  **Raspberry Pi Pico 2 / Pico**, tested on both boards without transceivers.
 - The Message window and Signal Watch show the **value descriptions** of CAN signals again
   (`Position control` instead of `3`), lost since BUSMASTER 3.0.
 - Message window: a **Frequency (Hz)** column, a list that can be sorted while the bus is connected, and messages

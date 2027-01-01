@@ -24,8 +24,15 @@
 #include "GlobalObj.h"
 #include "AppServicesCAN.h"
 
-UINT gunSendMsg_CAN(STCAN_MSG* psTxMsg, HMODULE hModule)
+// BUSMASTER-NG: a node gives its own STCAN_MSG (SimulatedSystems/include/BMCANDefines.h): it has the time stamp
+// before the CAN FD flag, as STCAN_TIME_MSG and not as the STCAN_MSG of the drivers. Node DLLs already built
+// depend on it.
+static_assert(sizeof(STCAN_TIME_MSG) == 80 && offsetof(STCAN_TIME_MSG, m_bCANFD) == 76,
+              "STCAN_TIME_MSG has to stay as the STCAN_MSG of the nodes");
+
+UINT gunSendMsg_CAN(STCAN_MSG* psNodeMsg, HMODULE hModule)
 {
+    const STCAN_TIME_MSG* psTxMsg = reinterpret_cast<const STCAN_TIME_MSG*>(psNodeMsg);
     UINT Return = 1;
 
     VALIDATE_POINTER_RETURN_VAL(psTxMsg, Return);
@@ -37,6 +44,9 @@ UINT gunSendMsg_CAN(STCAN_MSG* psTxMsg, HMODULE hModule)
     sMsg.m_ucEXTENDED = psTxMsg->m_ucEXTENDED;
     sMsg.m_ucDataLen = psTxMsg->m_ucDataLen;
 	sMsg.m_bCANFD = psTxMsg->m_bCANFD;
+	// BUSMASTER-NG: a node has no bit rate switch flag: its CAN FD frames are sent with it
+	sMsg.m_bBRS = sMsg.m_bCANFD;
+	sMsg.m_bESI = false;
 	if (sMsg.m_ucDataLen > 8 && sMsg.m_bCANFD == false)
 	{
 		sMsg.m_ucDataLen = 8;

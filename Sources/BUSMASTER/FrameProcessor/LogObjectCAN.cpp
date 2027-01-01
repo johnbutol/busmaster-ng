@@ -118,6 +118,14 @@ bool CLogObjectCAN::bLogData(const SFORMATTEDDATA_CAN& sDataCAN)
             break;
     }
 
+    if (strcmp(sDataCAN.m_acMsgDir, "ERR") == 0)
+    {
+        // BUSMASTER-NG: <Time> ERR <Channel> <Text>; was logged as a frame with an invented identifier
+        omLogText.Format("%s ERR %s %s\n", pTimeData, sDataCAN.m_acChannel, sDataCAN.m_acMsgDesc);
+        vWriteTextToFile(omLogText, CAN);
+        return true;
+    }
+
     switch (m_sLogInfo.m_eNumFormat)
     {
         case HEXADECIMAL:

@@ -728,7 +728,8 @@ void CNodeConManager::WriteIntoClientsBuffer(STJ1939_MSG& sJ1939Msg)
           sJ1939Msg.m_sMsgProperties.m_eDirection,
           m_byNodeAddress);
 
-    static BYTE abyData[MAX_MSG_LEN_J1939] = {0xFF};
+    // BUSMASTER-NG: not shared, every node has threads of its own that run this
+    BYTE abyData[MAX_MSG_LEN_J1939] = {0xFF};
     for (int i = 0; i < m_OutBufArr.GetSize(); i++)
     {
         CBaseMsgBufVSE* podCurrBuf = m_OutBufArr.GetAt(i);
@@ -1852,7 +1853,8 @@ void CNodeConManager::vSendMessage(UINT unChannel, EJ1939_MSG_TYPE eMsgType,
                                    BYTE byPriority, BYTE byDestAdres)
 {
     vFormJ1939MsgForSending(unChannel, m_sTxMsg, eMsgType, unPGN, pbyData, unDLC, byPriority, byDestAdres);
-    static BYTE abyData[MAX_MSG_LEN_J1939] = {0xFF};
+    // BUSMASTER-NG: not shared, every node has threads of its own that run this
+    BYTE abyData[MAX_MSG_LEN_J1939] = {0xFF};
     m_sTxMsg.vGetDataStream(abyData);
     UINT unSize = m_sTxMsg.unGetSize();
     m_ouMsgBufVSE.WriteIntoBuffer( ETYPE_BUS::J1939, abyData, unSize );
