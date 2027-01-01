@@ -23,6 +23,9 @@
 
 //#include "include/struct_can.h"
 #include "CANDriverDefines.h"
+
+// true for a line of a CAN log that is an error and not a frame
+bool bIsErrorLine(const std::string& strLine);
 // Takes message string and get msg id, dlc and data
 BOOL bGetMsgInfoFromMsgStr(CONST CString& omSendMsgLine,
                            PSTCANDATA  psReplayData,

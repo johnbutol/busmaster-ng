@@ -150,7 +150,7 @@ const BYTE TYPE_MSG_LIN_FD          = 0x4;
 
 #define LENGTH_STR_TIMESTAMP_CAN        16
 #define LENGTH_STR_FREQUENCY_CAN        16
-#define LENGTH_STR_DATA_CAN             256
+#define LENGTH_STR_DATA_CAN             260 // BUSMASTER-NG: 64 bytes in decimal are 256 characters
 #define LENGTH_STR_ID_CAN               16
 #define LENGTH_STR_DESCRIPTION_CAN      256
 #define LENGTH_STR_DLC_CAN              3

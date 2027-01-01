@@ -23,6 +23,21 @@
 #include "Application/HashDefines.h"
 
 
+/* BUSMASTER-NG: true for a line of a CAN log that is an error and not a frame: "<Time> ERR <Channel> <Text>", or in the
+   logs of the versions before "<Time>  x <Channel> ..." (a frame has Tx or Rx there) */
+bool bIsErrorLine(const std::string& strLine)
+{
+    const size_t nTimeEnd = strLine.find_first_of(" \t");
+    const size_t nStart = (nTimeEnd == std::string::npos) ? nTimeEnd : strLine.find_first_not_of(" \t", nTimeEnd);
+    if (nStart == std::string::npos)
+    {
+        return false;
+    }
+    const size_t nEnd = strLine.find_first_of(" \t", nStart);
+    const std::string strKind = strLine.substr(nStart, (nEnd == std::string::npos) ? nEnd : nEnd - nStart);
+    return (strKind == "ERR") || (strKind == "x");
+}
+
 /******************************************************************************/
 /*  Function Name    :  bGetMsgInfoFromMsgStr                                 */
 /*  Input(s)         :  Constant CString Reference,pointer to UINT,pointer to */
@@ -124,7 +139,13 @@ BOOL bGetMsgInfoFromMsgStr( CONST CString& omSendMsgLine,
                     psCANData->m_uDataInfo.m_sCANMsg.m_ucEXTENDED = 0;
                 }
                 // Message Id type is RTR
-                if(omStrMsgIDType.Find(defMSGID_RTR)!= -1)
+                // BUSMASTER-NG: a CAN FD frame is logged as s-fd, x-fd, with -brs and -esi; it is never
+                // a remote frame (the r of -brs does not count)
+                const bool bCanFd = (omStrMsgIDType.Find("-fd") != -1);
+                psCANData->m_uDataInfo.m_sCANMsg.m_bCANFD = bCanFd;
+                psCANData->m_uDataInfo.m_sCANMsg.m_bBRS = bCanFd && (omStrMsgIDType.Find("-brs") != -1);
+                psCANData->m_uDataInfo.m_sCANMsg.m_bESI = false;    // set by the controller that sends
+                if(!bCanFd && omStrMsgIDType.Find(defMSGID_RTR)!= -1)
                 {
                     psCANData->m_uDataInfo.m_sCANMsg.m_ucRTR = 1;
                 }
@@ -139,7 +160,7 @@ BOOL bGetMsgInfoFromMsgStr( CONST CString& omSendMsgLine,
                 // Get the DLC
                 omStrDLC   = omStrTemp.SpanExcluding("\t ");
                 nIndex     = omStrDLC.GetLength();
-                UINT unDLC = (UINT) strtol((LPCTSTR)omStrDLC,&pcStopString ,16);
+                UINT unDLC = (UINT) strtol((LPCTSTR)omStrDLC,&pcStopString ,10);
                 omStrTemp  = omStrTemp.Right(omStrTemp.GetLength() - nIndex -1);
 
                 omStrTemp.TrimLeft();
@@ -147,7 +168,10 @@ BOOL bGetMsgInfoFromMsgStr( CONST CString& omSendMsgLine,
                 omStrData  = omStrTemp;
 
                 // Check if Message ID and DLC is valid.
-                if(unMsgID>=0 && unDLC<=8 && unDLC>=0)
+                const bool bLength = (unDLC <= 8) ||
+                                     (bCanFd && (unDLC == 12 || unDLC == 16 || unDLC == 20 || unDLC == 24 ||
+                                                 unDLC == 32 || unDLC == 48 || unDLC == 64));
+                if(unMsgID>=0 && bLength)
                 {
                     nIndex = omStrData.GetLength();
                     vConvStrtoByteArray(&omByteArrayDataTx,
@@ -156,8 +180,11 @@ BOOL bGetMsgInfoFromMsgStr( CONST CString& omSendMsgLine,
                     INT nTotalData = (INT)omByteArrayDataTx.GetSize();
                     // Check if String to Byte array conversion
                     // has return a valid data
-                    if(nTotalData<=8 )
+                    if(nTotalData <= (bCanFd ? 64 : 8))
                     {
+                        // bytes that are not in the line are sent as 0
+                        memset(psCANData->m_uDataInfo.m_sCANMsg.m_ucData, 0,
+                               sizeof(psCANData->m_uDataInfo.m_sCANMsg.m_ucData));
 
                         for(INT i = 0; i<nTotalData; i++)
                         {

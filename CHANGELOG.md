@@ -27,12 +27,14 @@ The history of the original BUSMASTER up to v3.2.x is in [docs/history](docs/his
   - Tested with one Teensy 4.0 on that breakout board, its two CAN ports wired together on a bus with
     another node: 200 frames sent between the two channels in both directions (standard, extended, remote),
     all received in order and without bus errors; in BUSMASTER-NG, hardware selection, connection, reception
-    on both channels and sending from the Transmit window. Not tested yet: listen only mode, several boards.
+    on both channels and sending from the Transmit window.
   - CAN FD is tested with the self test (every frame length, with and without bit rate switch, at 125 k / 500 k,
     500 k / 2 M and 1 M / 4 M bit/s; in BUSMASTER-NG a 64 byte *Std FD* frame sent from the Transmit window and
     shown as sent and received) and, for the arbitration bit rate, with classic frames on that bus.
     On a bus with a Pico CAN board rev C (MCP2518FD): 64 byte frames with bit rate switch sent by the Teensy at
     500 k / 2 M and 500 k / 4 M bit/s, received and acknowledged; their CRC was checked with an oscilloscope.
+    In BUSMASTER-NG with the two boards together (three channels, 500 k / 2 M bit/s): a 64 byte frame every 10 ms for
+    one minute, 6191 frames sent and all received by the two other channels, no errors; listen only mode.
 
 - The same driver works with a **Raspberry Pi Pico 2** (three CAN channels) or a
   **Pico** (two channels) loaded with its firmware (*busmaster-can-boards* too) and one 3.3 V CAN
@@ -60,6 +62,15 @@ The history of the original BUSMASTER up to v3.2.x is in [docs/history](docs/his
   bit rate switch, with 0 to 8, 12, 16, 20, 24, 32, 48 or 64 data bytes (a length in between is rounded up). The
   signal matrix shows the first 8 bytes. A driver without CAN FD, or a channel that is not in CAN FD mode, does not
   send them.
+
+**Logging and replay**
+- CAN FD frames are logged with their type (*s-fd*, *s-fd-brs*, *x-fd-brs-esi*), and the replay sends them again as
+  CAN FD frames, with or without bit rate switch. They were logged as classic frames, and the replay refused more than
+  8 data bytes. Tested with 501 frames on three channels (CAN FD and classic, 3 to 64 bytes), logged in hexadecimal and
+  in decimal and replayed. The converter of logs to ASC files does not know CAN FD frames.
+- A bus error has a line of its own in the log: `<time> ERR <channel> <text>, TEC <n>, REC <n>`. It was logged as a frame
+  with an identifier that never was on the bus (such as `0x80F001 x 0`), which a replay of all the frames could send. The
+  replay skips the errors, also most of those in the logs of the versions before.
 
 **Configuration**
 - The CAN FD mode of a channel is saved in the configuration file (it was not: only the data bit rate was).
